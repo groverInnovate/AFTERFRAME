@@ -30,3 +30,5 @@ Final lab regression • 2233c35 clean local clone npm ci, fixture generation, n
 Public performance development set • node tests/performance.mjs, npm run check (7 tests), npm run bench:match and npm run test:privacy. See internet-test.md. Improved short-query recovery from 0/12 to 7/12. No study media redistributed. Next test independent longer recordings on physical phones.
 
 AWS adapter • 8 local tests passed including mocked coordination with immutable grants, duplicate completion and authorization. npm run test:privacy passed with local adapter. AWS runtime, account permissions and cost checks pending. Next test synthesize and lint private dev resources.
+
+Mobile readiness after 2d0739d • web app manifest and on-device codec self-test. node tests/device.mjs decoded a freshly encoded 3.5 s sample on desktop Chrome and WebKit in touch emulation. npm run check, npm run test:e2e passed. Physical Android and iPhone remain untested. Next test gated development origin.

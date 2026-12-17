@@ -52,7 +52,7 @@ function home() {
 	show(`<section><figure><video muted playsinline src="/house.mp4#t=5"></video></figure>
 <div class=row><small>01　/　HOUSE</small><input aria-label="Sample time" type=range min=0 max=10 step=.01 value=5><output>5.00 s</output></div></section>
 <aside><em>Sample event　/　Shadow theatre</em><h1>Someone else may have filmed it.</h1>
-<label class="pick primary">Find my moment<input id=host type=file accept="video/*,audio/*"></label><button id=demo>Try the demo</button><p>Choose a recording to start. Your original stays on this device.</p></aside>`);
+<label class="pick primary">Find my moment<input id=host type=file accept="video/*,audio/*"></label><button id=demo>Try the demo</button><p>Choose a recording to start. Your original stays on this device.</p><button id=device>Test this device with sample footage</button></aside>`);
 	const range = $<HTMLInputElement>("input");
 	range.oninput = () => {
 		$<HTMLVideoElement>("video").currentTime = +range.value;
@@ -62,6 +62,40 @@ function home() {
 		note("Reading sound locally…");
 		const data = await read(file);
 		edit(file, data);
+	});
+	click("#device", async () => {
+		const btn = field("device");
+		btn.disabled = true;
+		note("Checking sample playback and export locally…");
+		const start = performance.now();
+		try {
+			const video = await (await fetch("/house.mp4")).blob();
+			if (!btn.isConnected) return;
+			const clip = await cut(video, 1, 4.5);
+			const decoded = await read(clip);
+			const input = open(clip);
+			try {
+				const track = await input.getPrimaryVideoTrack();
+				if (
+					!track ||
+					!(await new CanvasSink(track).getCanvas(1)) ||
+					decoded.duration < 3.45 ||
+					decoded.duration > 3.57
+				)
+					throw Error("Preview verification failed.");
+				if (btn.isConnected)
+					note(
+						`H.264 and AAC ready for this sample. Checked 3.5 seconds in ${((performance.now() - start) / 1000).toFixed(1)} s. No upload.`,
+					);
+			} finally {
+				input.dispose();
+			}
+		} catch (e) {
+			if (btn.isConnected)
+				note(`Device check incomplete. ${e} Try another browser.`);
+		} finally {
+			btn.disabled = false;
+		}
 	});
 	click("#demo", async () => {
 		note("Checking the sample soundtrack…");
