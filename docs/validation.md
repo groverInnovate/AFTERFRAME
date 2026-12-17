@@ -13,3 +13,15 @@ Require ≥4/5 complete unaided, 5/5 explain transfer, ≥30% lower median activ
 |group/run|method/device|invite/pick/wait/review seconds|total/active|taps/import errors|truth/error ms|completed/declined/abandoned and why|understood|purged|
 |---|---|---|---|---|---|---|---|---|
 | | | | | | | | | |
+
+## Offline field scoring
+Run `npm run bench:field` for the synthetic smoke test. With permission for each recording, keep a separate directory outside the repository and any web root. Put a JSON manifest and the labelled files directly inside it, using anonymous basenames. Run `npm run bench:field -- /absolute/path/to/cases.json`. No Vite server is needed. Chrome loads the local matcher bundle into an intercepted page, then goes offline before selecting the files. The benchmark prints aggregates and signed errors. Keep terminal output local since system errors can include paths.
+
+```json
+[
+  {"session":1,"host":"front.mp4","start":1,"length":8,
+   "guests":[{"file":"stage.mov","expectedMs":2250},{"file":"other.webm","expectedMs":null}]}
+]
+```
+
+Start and length are host seconds. expectedMs is the independently labelled time on the guest clock corresponding to the start of that host query. Use a negative value for a late start and null for a hard negative. Label before running and hold out entire sessions. Keep one query per distinct host interval with up to ten guests. Use filenames unique to each session. The tool cannot certify consent or independence. Do not repeatedly score the same negatives under different labels. The synthetic smoke test only checks the harness. A supplied manifest exits nonzero when the count or accuracy targets in SPEC §12 are unmet, or when any case cannot be processed.

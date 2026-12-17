@@ -21,8 +21,8 @@ jobs:
           node tests/design.mjs
           node tests/trim.mjs
           npm run bench:match
-          node tests/local.mjs
-          node tests/share.mjs
+          npm run bench:field
+          npm run test:e2e
           npm run test:expiry
           node tests/fallback.mjs
           npm run test:cloud
