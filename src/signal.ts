@@ -67,6 +67,65 @@ function corr(
 	}
 	return Math.min(xx, yy) < 0.015 * count ? 0 : xy / Math.sqrt(xx * yy + 1e-10);
 }
+// Remove slowly changing microphone coloration and emphasize common onsets.
+// Normalize each time step so a loud local shout cannot dominate a window.
+function flux(x: Float32Array) {
+	const out = new Float32Array(x.length);
+	for (let t = 5 * bands; t < x.length; t += bands) {
+		let energy = 0;
+		for (let k = t; k < t + bands; k++) {
+			const delta = x[k] - x[k - 5 * bands];
+			out[k] = delta;
+			energy += delta * delta;
+		}
+		const scale = 1 / Math.sqrt(0.15 + energy);
+		for (let k = t; k < t + bands; k++) out[k] *= scale;
+	}
+	return out;
+}
+function onsetConsensus(
+	q: Float32Array,
+	g: Float32Array,
+	i: number,
+	k: number,
+	size: number,
+) {
+	const a = flux(q),
+		b = flux(g);
+	return [0, 1, 2].map((part) => {
+		const scores = [];
+		// Compare the central peak with nearby wrong offsets on exactly the same support.
+		const anchor = k + part * size;
+		const left = Math.max(0, 29 - anchor, 5 - i - part * size);
+		const right = Math.max(0, anchor + size + 24 - b.length / bands);
+		for (let d = -24; d <= 24; d++)
+			scores.push(
+				(corr(
+					a,
+					b,
+					i + part * size + left,
+					anchor + left + d,
+					size - left - right,
+				) +
+					corr(
+						q,
+						g,
+						i + part * size + left,
+						anchor + left + d,
+						size - left - right,
+					)) /
+					2,
+			);
+		const peak = Math.max(...scores);
+		const background = scores.filter((_, j) => Math.abs(j - 24) > 6);
+		const mean = background.reduce((x, y) => x + y, 0) / background.length;
+		const variance =
+			background.reduce((s, v) => s + (v - mean) ** 2, 0) / background.length;
+		return peak > mean + 3 * Math.sqrt(variance + 0.0001)
+			? scores.indexOf(peak) - 24
+			: 99;
+	});
+}
 export function find(q: Float32Array, g: Float32Array) {
 	const m = q.length / bands,
 		n = g.length / bands;
@@ -113,14 +172,25 @@ export function find(q: Float32Array, g: Float32Array) {
 		}
 		return peak > 0.37 ? shift : 99;
 	});
-	const residualUs = Math.max(...residuals.map(Math.abs)) * 10000;
-	const decision =
+	let residualUs = Math.max(...residuals.map(Math.abs)) * 10000;
+	let decision =
 		scoreFull < 0.5
 			? "insufficient"
 			: rival > best - 0.09 || residualUs > 30000
 				? "ambiguous"
 				: "candidate";
+	let method = "spectral";
+	if (decision === "insufficient" && size >= 90 && best - rival >= 0.09) {
+		const shifts = onsetConsensus(q, g, i, k, size);
+		const residual = Math.max(...shifts.map(Math.abs)) * 10000;
+		if (residual <= 30000) {
+			decision = "candidate";
+			method = "onset-consensus";
+			residualUs = residual;
+		}
+	}
 	return {
+		method,
 		decision,
 		offsetUs: offset * 10000,
 		score: scoreFull,

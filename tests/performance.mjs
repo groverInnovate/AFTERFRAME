@@ -55,43 +55,60 @@ try {
 			const { pcm, duration } = await read(file);
 			inputs.push({ pcm, duration, d: describeSound(pcm) });
 		}
-		return inputs.map(({ pcm, duration }, i) => {
-			const start = Math.min(4000, pcm.length - 24000);
-			const q = describeSound(pcm.slice(start, start + 24000)).map(
-				(v) => Math.min(127, Math.max(-128, Math.round(24 * v))) / 24,
-			);
-			const scores = inputs
-				.flatMap(({ d }, j) => {
-					if (i === j) return [];
-					const { score, decision, offsetUs } = find(q, d);
-					return [
-						{
-							j,
-							decision,
-							score,
-							error: offsetUs / 1000 - start / 8,
-							same: Math.floor(i / 4) === Math.floor(j / 4),
-						},
-					];
-				})
-				.sort((a, b) => b.score - a.score);
-			const good = scores.filter((x) => x.decision === "candidate");
-			return {
-				i,
-				best: scores[0].score.toFixed(3),
-				off: scores[0].error,
-				top: good[0]?.j ?? null,
-				error: good[0]?.error ?? null,
-				correct: !!good[0]?.same && Math.abs(good[0].error) <= 100,
-				rank: scores[0].same,
-				positive: good.filter((x) => x.same && Math.abs(x.error) <= 100).length,
-				false: good.filter((x) => !x.same).length,
-				ambiguous: scores.filter((x) => x.same && x.decision === "ambiguous")
-					.length,
-			};
-		});
+		return [0, 0.37].map((delay) =>
+			inputs.map(({ pcm }, i) => {
+				const start = Math.min(4000, pcm.length - 24000);
+				const q = describeSound(pcm.slice(start, start + 24000)).map(
+					(v) => Math.min(127, Math.max(-128, Math.round(24 * v))) / 24,
+				);
+				const scores = inputs
+					.flatMap(({ d, pcm: guest }, j) => {
+						if (i === j) return [];
+						const { score, decision, offsetUs } = find(
+							q,
+							delay
+								? describeSound(guest.subarray(Math.round(delay * 8000)))
+								: d,
+						);
+						return [
+							{
+								j,
+								decision,
+								score,
+								error: offsetUs / 1000 - start / 8 + 1000 * delay,
+								same: Math.floor(i / 4) === Math.floor(j / 4),
+							},
+						];
+					})
+					.sort((a, b) => b.score - a.score);
+				const good = scores.filter((x) => x.decision === "candidate");
+				return {
+					i,
+					best: scores[0].score.toFixed(3),
+					off: scores[0].error,
+					top: good[0]?.j ?? null,
+					error: good[0]?.error ?? null,
+					correct: !!good[0]?.same && Math.abs(good[0].error) <= 100,
+					rank: scores[0].same,
+					positive: good.filter((x) => x.same && Math.abs(x.error) <= 100)
+						.length,
+					false: good.filter((x) => !x.same).length,
+					ambiguous: scores.filter((x) => x.same && x.decision === "ambiguous")
+						.length,
+				};
+			}),
+		);
 	});
-	console.table(result);
+	for (const rows of result) {
+		console.table(rows);
+		console.log(
+			"Correct, unrelated accepts",
+			rows.filter((r) => r.correct).length,
+			rows.reduce((n, r) => n + r.false, 0),
+		);
+		if (rows.some((r) => r.false || (r.top !== null && !r.correct)))
+			process.exitCode = 1;
+	}
 	for (const i of [0, 4, 8]) {
 		await p.context().setOffline(false);
 		await p.reload();

@@ -42,3 +42,18 @@ test("rejects hard clipping and steady tones", () => {
 	);
 	assert.equal(find(steady, steady).decision, "insufficient");
 });
+
+test("distinct acoustic changes survive independent microphone interference", () => {
+	let state = 41;
+	function channel() {
+		return Float32Array.from(tone, (v) => {
+			state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+			return v * 0.25 + 0.2 * (state / 4294967296 - 0.5);
+		});
+	}
+	const a = describeSound(channel()),
+		b = describeSound(channel());
+	const result = find(a, b);
+	assert.equal(result.decision, "candidate");
+	assert.ok(Math.abs(result.offsetUs) <= 30000);
+});
