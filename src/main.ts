@@ -36,13 +36,31 @@ function picker(
 		if (files.length) cb(files).catch(note);
 	};
 }
+
 let worker = new DSP();
-function processSound<T>(pcm: Float32Array, query?: Float32Array) {
+function processSound<T>(
+	pcm: Float32Array,
+	query?: Float32Array,
+	signal?: AbortSignal,
+) {
+	signal?.throwIfAborted();
 	return new Promise<T>((resolve, reject) => {
-		worker.onmessage = (e) =>
-			e.data.error ? reject(Error(e.data.error)) : resolve(e.data);
-		worker.onerror = () => reject(Error("Sound check interrupted. Try again."));
-		worker.postMessage({ pcm, query });
+		const abort = () => {
+			worker.terminate();
+			worker = new DSP();
+			reject(signal?.reason);
+		};
+		signal?.addEventListener("abort", abort, { once: true });
+		worker.onmessage = (e) => {
+			signal?.removeEventListener("abort", abort);
+			if (e.data.error) reject(Error(e.data.error));
+			else resolve(e.data);
+		};
+		worker.onerror = () => {
+			signal?.removeEventListener("abort", abort);
+			reject(Error("Sound check interrupted. Try again."));
+		};
+		worker.postMessage({ pcm, query }, [pcm.buffer]);
 	});
 }
 type Clip = { file: Blob; start: number; length: number };
@@ -212,20 +230,20 @@ function scan(
 		if (files.length > 10) throw Error("Choose at most 10 files.");
 		const input = $<HTMLInputElement>("#guest");
 		input.disabled = true;
+		const controller = new AbortController();
 		let total = 0,
 			paused = false,
 			cancel = false;
 		const hits: { file: File; hit: Hit; duration: number }[] = [];
 		$("#progress").innerHTML =
-			"<div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
+			"<p id=scanCount></p><div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
 		click("#pause", () => {
 			paused = !paused;
 			$("#pause").textContent = paused ? "Resume" : "Pause";
 		});
 		click("#cancel", () => {
 			cancel = true;
-			worker.terminate();
-			worker = new DSP();
+			controller.abort();
 			input.disabled = false;
 			$("#progress").replaceChildren();
 			note("Search canceled. Select files to start again.");
@@ -236,12 +254,18 @@ function scan(
 				await new Promise((r) => setTimeout(r, 100));
 			if (cancel || !input.isConnected) return;
 			note(`Checking ${i + 1} of ${files.length}`);
+			$("#scanCount").textContent =
+				`Video ${i + 1} of ${files.length} · ${hits.length} possible matches`;
 			try {
-				const { pcm, duration } = await read(file);
+				const { pcm, duration } = await read(
+					file,
+					controller.signal,
+					Math.min(300, 900 - total),
+				);
 				if (cancel || !input.isConnected) return;
 				total += duration;
 				if (total > 900) throw Error("Batch exceeds 15 minutes.");
-				const hit = await processSound<Hit>(pcm, query);
+				const hit = await processSound<Hit>(pcm, query, controller.signal);
 				if (hit.decision === "candidate") hits.push({ file, hit, duration });
 				else
 					throw Error(
