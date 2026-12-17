@@ -14,3 +14,5 @@ Phase 2 after 0207595 • npm run check, node tests/trim.mjs, npm run bench:matc
 |2% stretch|0|1|0|
 
 Guard test decoded 93 frames, red max 3, peak audio 0. 3.9 s selection muxed as 3.924 s with padding. Keep permission on selection only. No evidence of guard leakage here. Other codecs, real devices, generalization and exact presentation padding unresolved. Proceed only in lab. Next test offline file selection with zero requests.
+
+Phase 3 after a69e239 • npm run check and node tests/local.mjs passed in Mac Chrome. Offline host house plus guard/stage guest selection issued zero HTTP requests after load. Sample and local views in output/playwright. Fixed wrapping on phone timecode. Linux runner refused AAC/AVC output, moved CI browser checks to macOS. Synthetic pair only, no field claim. Next test scoped grant lifecycle.

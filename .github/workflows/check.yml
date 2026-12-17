@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,10 +14,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt && npm run fixtures:generate
+      - run: python -m pip install -r requirements.txt && npm run fixtures:generate
       - run: |
           npm run dev &
           curl --retry 15 --retry-connrefused http://localhost:5173
           node tests/design.mjs
           node tests/trim.mjs
           npm run bench:match
+          node tests/local.mjs
