@@ -16,6 +16,28 @@ export function open(file: Blob) {
 	return new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
 }
 export { CanvasSink };
+
+function mix(buffer: AudioBuffer, data: Float32Array, k: number) {
+	const l = buffer.getChannelData(0),
+		r = buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0);
+	let sum = 0,
+		left = 0,
+		right = 0;
+	for (let j = 0; j < l.length; j++) {
+		sum += (l[j] + r[j]) ** 2;
+		left += l[j] ** 2;
+		right += r[j] ** 2;
+	}
+
+	for (let j = 0; j < l.length; j++)
+		data[j + k] =
+			sum < 0.2 * (left + right) ||
+			Math.min(left, right) < 0.01 * Math.max(left, right)
+				? left > right
+					? l[j]
+					: r[j]
+				: (l[j] + r[j]) / 2;
+}
 export async function read(file: Blob) {
 	const input = open(file);
 	try {
@@ -23,8 +45,30 @@ export async function read(file: Blob) {
 		if (!(duration >= 3 && duration <= 300))
 			throw Error("Choose a recording between 3 seconds and 5 minutes.");
 		const track = await input.getPrimaryAudioTrack();
-		if (!track || !(await track.canDecode()))
-			throw Error("No readable sound. Try H.264 with AAC.");
+		if (!track) throw Error("No readable sound. Try H.264 with AAC.");
+		// Web Audio needs the whole input. Restrict it to short, small, single-track
+		// clips, and never use it as an export path.
+		if (!(await track.canDecode())) {
+			if (
+				file.size > 16 * 1024 * 1024 ||
+				duration > 30 ||
+				(await input.getAudioTracks()).length !== 1 ||
+				(await track.getNumberOfChannels()) > 2
+			)
+				throw Error(
+					"This browser can search single-track clips up to 30 seconds and 16 MiB. Try desktop Chrome for longer videos.",
+				);
+			const fallback = new OfflineAudioContext(1, 1, 8000);
+			const decoded = await fallback.decodeAudioData(await file.arrayBuffer());
+			if (
+				Math.abs(decoded.duration - duration) > 0.1 ||
+				decoded.sampleRate !== 8000
+			)
+				throw Error("Cannot verify audio timing in this browser.");
+			const pcm = new Float32Array(decoded.length);
+			mix(decoded, pcm, 0);
+			return { duration, pcm };
+		}
 		const rate = await track.getSampleRate();
 		if (rate > 96000) throw Error("Use audio up to 96 kHz.");
 		const ctx = new OfflineAudioContext(1, Math.ceil(duration * 8000), 8000);
@@ -37,25 +81,7 @@ export async function read(file: Blob) {
 		for await (const { buffer, timestamp } of new AudioBufferSink(
 			track,
 		).buffers()) {
-			const l = buffer.getChannelData(0),
-				r = buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0);
-			let sum = 0,
-				left = 0,
-				right = 0;
-			for (let j = 0; j < l.length; j++) {
-				sum += (l[j] + r[j]) ** 2;
-				left += l[j] ** 2;
-				right += r[j] ** 2;
-			}
-			const k = Math.round(timestamp * rate);
-			for (let j = 0; j < l.length; j++)
-				data[j + k] =
-					sum < 0.2 * (left + right) ||
-					Math.min(left, right) < 0.01 * Math.max(left, right)
-						? left > right
-							? l[j]
-							: r[j]
-						: (l[j] + r[j]) / 2;
+			mix(buffer, data, Math.round(timestamp * rate));
 		}
 		const source = ctx.createBufferSource();
 		source.buffer = audio;
@@ -73,11 +99,14 @@ export async function cut(file: Blob, start: number, end: number) {
 	try {
 		const video = await input.getPrimaryVideoTrack(),
 			audio = await input.getPrimaryAudioTrack();
+		if (audio && !(await audio.canDecode()))
+			throw Error(
+				"Exact audio export is unavailable here. Try a recent browser on another device.",
+			);
 		if (
 			!video ||
 			!audio ||
 			!(await video.canDecode()) ||
-			!(await audio.canDecode()) ||
 			(await video.hasHighDynamicRange())
 		)
 			throw Error("Choose SDR video with readable sound.");

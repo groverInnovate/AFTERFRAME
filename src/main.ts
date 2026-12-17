@@ -92,7 +92,9 @@ function home() {
 			}
 		} catch (e) {
 			if (btn.isConnected)
-				note(`Device check incomplete. ${e} Try another browser.`);
+				note(
+					`Device check incomplete. ${e instanceof Error ? e.message : "Try another browser."}`,
+				);
 		} finally {
 			btn.disabled = false;
 		}
@@ -288,15 +290,23 @@ function player(a: Clip, b: Clip, sample = false) {
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
-	v.src = url(a.file);
-	w.src = url(b.file);
+	v.preload = w.preload = "auto";
+	const initial = sample ? 4 : 0;
+	v.src = `${sample ? "/house.mp4" : url(a.file)}#t=${a.start + initial}`;
+	w.src = `${sample ? "/stage.mp4" : url(b.file)}#t=${b.start + initial}`;
+	v.onloadedmetadata = () => {
+		v.currentTime = a.start + Number(range.value);
+	};
+	w.onloadedmetadata = () => {
+		w.currentTime = b.start + Number(range.value);
+	};
 	function seek(t: number) {
 		v.currentTime = a.start + t;
 		w.currentTime = b.start + t;
 		range.value = String(t);
 		$("output").textContent = time(t);
 	}
-	seek(sample ? 4 : 0);
+	seek(initial);
 	function reveal(n: number) {
 		if (n > 0 && (w.error || w.readyState < 2)) {
 			note("Waiting for the second view. Try again when ready.");
