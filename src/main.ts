@@ -1,7 +1,9 @@
 import "./style.css";
+import type { Source } from "./compose";
 import { covers, type Span, timeline } from "./coverage";
 import DSP from "./dsp?worker&inline";
 import { CanvasSink, cut, open, read } from "./media";
+import { studio } from "./studio";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
 	document.querySelector<T>(s) as T;
@@ -15,7 +17,19 @@ function url(file: Blob) {
 function note(s: unknown = "") {
 	$("footer").textContent = String(s);
 }
+let releaseEdit: (() => void) | undefined;
+function launchStudio(
+	sources: Source[],
+	back: () => void,
+	sample = false,
+	permit = async () => true,
+) {
+	show("");
+	releaseEdit = studio(main, sources, back, permit, sample);
+}
 function show(html: string) {
+	releaseEdit?.();
+	releaseEdit = undefined;
 	for (const v of document.querySelectorAll("video")) v.pause();
 	for (const u of urls.splice(0)) URL.revokeObjectURL(u);
 	main.innerHTML = html;
@@ -225,6 +239,8 @@ function edit(
 					index,
 					(i, at) => view(i, at),
 					t,
+					index + 2,
+					matches,
 				);
 			};
 			view(0);
@@ -338,6 +354,7 @@ function player(
 	select?: (i: number, t: number) => void,
 	initial = sample ? 4 : spans[index].shift,
 	camera = index + 2,
+	local?: (Clip & Span)[],
 ) {
 	const span = spans[index];
 	const relative = (t: number) =>
@@ -348,6 +365,40 @@ function player(
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
+	if (sample || local) {
+		const action = document.createElement("button");
+		action.className = "primary";
+		action.id = "recover";
+		action.textContent = "Recover this moment";
+		const before = $("aside a");
+		if (!sample) {
+			const consent = document.createElement("label");
+			consent.innerHTML =
+				'<input type=checkbox id="ownEdit"> I can edit all selected recordings and their sound.';
+			before.before(consent);
+			action.disabled = true;
+			field("ownEdit").onchange = () => {
+				action.disabled = !field("ownEdit").checked;
+			};
+		}
+		before.before(action);
+		click("#recover", () => {
+			if (!sample && !field("ownEdit").checked) return;
+			const at = Number(range.value);
+			const sources = [
+				{ ...a, shift: 0, name: "Original" },
+				...(local ?? [{ ...b, shift: 0 }]).map((s, i) => ({
+					...s,
+					name: sample ? "Stage" : `Angle ${i + 2}`,
+				})),
+			];
+			launchStudio(
+				sources,
+				() => player(a, b, sample, spans, index, select, at, camera, local),
+				sample,
+			);
+		});
+	}
 	v.preload = w.preload = "auto";
 	const cursor = timeline(
 		$("section"),

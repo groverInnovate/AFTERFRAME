@@ -31,7 +31,8 @@
     "test:infra": "npm run infra:synth && node tests/infra.mjs",
     "test:internet": "node tests/performance.mjs",
     "test:mobile": "python3 fixtures/mobile.py && node tests/mobile.mjs && node tests/coverage.mjs",
-    "bench:field": "node tests/field.mjs"
+    "bench:field": "node tests/field.mjs",
+    "test:studio": "node tests/compose.mjs && node tests/studio.mjs"
   },
   "keywords": [],
   "author": "",

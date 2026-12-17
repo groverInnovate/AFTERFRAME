@@ -1,0 +1,139 @@
+.screening {
+	background: #1c1b1b;
+	color: #fffaf1;
+	border-radius: 20px;
+	padding: 14px;
+	align-self: start;
+}
+.screening video {
+	aspect-ratio: 1.5;
+	object-fit: contain;
+	background: black;
+	margin: 10px auto;
+	max-height: none;
+}
+.screening button {
+	color: #fffbf4;
+	background: #302e2b;
+	border: 1px solid #585450;
+	padding: 10px;
+	font-size: 0.94rem;
+}
+.screening button[aria-pressed="true"],
+.screening #saveFilm {
+	background: #ffc199;
+	color: #231b16;
+	border-color: transparent;
+}
+.screening .editStatus {
+	font-size: 0.9rem;
+	line-height: 1.4;
+	margin: 14px 0;
+	color: #f1e6de;
+}
+.editRail {
+	height: 10px;
+	display: flex;
+	position: relative;
+	gap: 3px;
+	margin: 18px 0;
+}
+.editRail div {
+	background: #ebe4d6;
+	border-radius: 3px;
+}
+.editRail div[data-alt="true"] {
+	background: #f88b57;
+}
+.editRail:after {
+	content: "";
+	position: absolute;
+	left: var(--now, 0);
+	width: 2px;
+	height: 18px;
+	top: -4px;
+	background: white;
+	box-shadow: 0 0 0 1px #171515;
+}
+.studio fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.studio h1 {
+	font-size: clamp(2.1rem, 4vw, 3.4rem);
+	margin: 12px 0;
+}
+.studio details {
+	margin: 8px 0;
+	border-top: 1px solid #92887066;
+}
+.studio summary {
+	cursor: pointer;
+	padding: 16px 0;
+	font-weight: 650;
+}
+.studio select {
+	display: block;
+	color: inherit;
+	background: transparent;
+	min-height: 44px;
+	font: inherit;
+	border-radius: 9px;
+	border: 1px solid #938979;
+	padding: 6px;
+	width: 100%;
+	min-width: 0;
+}
+.studio .shot {
+	display: grid;
+	grid-template-columns: minmax(105px, 0.87fr) minmax(0, 1.3fr);
+	gap: 4px 10px;
+	align-items: center;
+	padding: 10px 0;
+	border-top: 1px solid #92887066;
+}
+.studio .shot button {
+	font:
+		0.79rem "IBM Plex Mono",
+		monospace;
+	padding: 4px;
+	margin: 0;
+	min-height: 44px;
+}
+.shot small {
+	grid-column: 1 / -1;
+	text-transform: none;
+	font: inherit;
+	font-size: 0.88rem;
+	letter-spacing: 0;
+}
+#decisions {
+	margin-bottom: 16px;
+}
+.studio label {
+	display: block;
+	margin: 10px 0;
+	font-size: 0.95rem;
+}
+.studio label select {
+	margin-top: 8px;
+}
+.studio .row label {
+	min-width: 0;
+}
+#cueResults button {
+	overflow-wrap: anywhere;
+}
+@media (min-width: 900px) {
+	.screening {
+		position: sticky;
+		top: 20px;
+	}
+}
+@media (max-width: 375px) {
+	.studio .shot {
+		grid-template-columns: 1fr;
+	}
+}
