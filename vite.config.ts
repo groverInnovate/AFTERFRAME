@@ -9,6 +9,15 @@ function attach(server: ViteDevServer | PreviewServer) {
 	});
 }
 export default {
+	preview: {
+		headers: {
+			"Content-Security-Policy":
+				"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+			"Referrer-Policy": "no-referrer",
+			"X-Content-Type-Options": "nosniff",
+			"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+		},
+	},
 	plugins: [
 		{
 			name: "loopback",

@@ -20,7 +20,7 @@ try {
 				await p.evaluate(() => document.body.scrollWidth <= innerWidth),
 			);
 			await p.screenshot({
-				path: `output/playwright/${name}-${width}.jpg`,
+				path: `test-results/${name}-${width}.jpg`,
 				fullPage: true,
 			});
 		};

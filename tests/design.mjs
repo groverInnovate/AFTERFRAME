@@ -14,7 +14,7 @@ for (const mode of ["", "?tap"]) {
 	)
 		throw Error("blocked");
 	await p.screenshot({
-		path: `output/playwright/${mode ? "tap" : "wipe"}.png`,
+		path: `test-results/${mode ? "tap" : "wipe"}.png`,
 	});
 }
 await b.close();

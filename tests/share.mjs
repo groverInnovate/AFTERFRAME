@@ -14,7 +14,7 @@ try {
 		g = await page();
 	const click = (p, id) => p.locator(`#${id}`).click();
 	const snap = (p, name) =>
-		p.screenshot({ path: `output/playwright/${name}.jpg`, fullPage: true });
+		p.screenshot({ path: `test-results/${name}.jpg`, fullPage: true });
 	await h.goto(process.env.AF_URL || "http://localhost:5173");
 	await h.locator("#host").setInputFiles("public/house.mp4");
 	await click(h, "invite");
@@ -23,6 +23,16 @@ try {
 	await h.check("#allow");
 	await click(h, "create");
 	const link = await h.inputValue("#link");
+	await h.reload();
+	await h.locator("#reopen").setInputFiles("public/stage.mp4");
+	await h.getByText(/Different recording/).waitFor();
+	await h.locator("#reopen").setInputFiles("public/house.mp4");
+	await h.waitForSelector("#reopen", { state: "detached" });
+	const reject = await page();
+	await reject.goto(link);
+	await click(reject, "keep");
+	await reject.getByText("Kept private").waitFor();
+	await reject.close();
 	await g.goto(link);
 	await g.waitForSelector("#guest");
 	assert.ok(!g.url().includes("#"));
@@ -39,7 +49,10 @@ try {
 	await g.locator("#guest").setInputFiles("public/guard.mp4");
 	await g.getByText(/No matching sound/).waitFor();
 	await snap(g, "empty");
-	await g.locator("#guest").setInputFiles("public/stage.mp4");
+	await g
+		.locator("#guest")
+		.setInputFiles(["public/house.mp4", "public/stage.mp4"]);
+	await click(g, "next");
 	await click(g, "encode");
 	await g.waitForSelector("#approve");
 	await g.check("#save");

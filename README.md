@@ -22,3 +22,16 @@ npm run bench:match
 ```
 
 See [experiment](docs/validation.md), [design](docs/design.md), [decisions and rights](docs/decisions.md), [status](docs/STATUS.md) and [specification](docs/SPEC.md).
+
+## Try the built app
+After generating fixtures, run `npm run build && npm run demo` and open http://localhost:4173. Use the Vite preview process for its memory service. Static files alone cannot accept requests.
+
+1. Choose **Try the demo**, drag across the obstruction, then play. Compare Stage and Original while keeping Sound 1.
+2. For local search, choose **Find my moment** and open public/house.mp4. Leave 1–9 seconds selected. Check on this device with public/guard.mp4 (negative), then public/stage.mp4.
+3. For sharing, reopen the host file, choose **What will be shared?**, add a test name and event, optionally request saving and create a link. Open it in a separate Chrome profile on this same computer. Use only generated files. Never tunnel or expose the dev server.
+4. Check stage.mp4, inspect the encoded loop, optionally allow saving and approve. Open the approved view in the first tab. Withdraw in the guest tab, then delete in the host tab. Keep both tabs open. Refreshing the host tab requires reselecting the file. Closing a tab can lose its receipt. Stopping the server clears every room.
+
+## Checks
+With dev on 5173 run `npm run test:integration`, `npm run test:privacy` and `npm run test:e2e`. With preview on 4173 run `AF_URL=http://localhost:4173 npm run test:e2e`, `node tests/timing.mjs`, and `node tests/record.mjs` for a silent viewport recording in build/walkthrough.webm. For optional compatibility probes install Playwright browsers with `npx playwright install chromium firefox webkit` then run `node tests/matrix.mjs`. New captures go to test-results. Reviewed snapshots are in output/playwright.
+
+[Cloud boundaries](docs/cloud.md) · [Outstanding release gates](docs/release.md)

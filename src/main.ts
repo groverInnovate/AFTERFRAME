@@ -167,7 +167,7 @@ function edit(
 function scan(
 	query: Float32Array,
 	length: number,
-	done: (guest: Clip, shift: number) => void,
+	done: (guest: Clip, shift: number, next?: () => void) => void,
 ) {
 	show(
 		`<aside><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list></div></aside>`,
@@ -190,16 +190,19 @@ function scan(
 			cancel = true;
 			worker.terminate();
 			worker = new DSP();
-			scan(query, length, done);
+			input.disabled = false;
+			$("#progress").replaceChildren();
+			note("Search canceled. Select files to start again.");
 		});
 		$("#list").replaceChildren();
 		for (const [i, file] of files.entries()) {
-			while (paused && !cancel) await new Promise((r) => setTimeout(r, 100));
-			if (cancel) return;
+			while (paused && !cancel && input.isConnected)
+				await new Promise((r) => setTimeout(r, 100));
+			if (cancel || !input.isConnected) return;
 			note(`Checking ${i + 1} of ${files.length}`);
 			try {
 				const { pcm, duration } = await read(file);
-				if (cancel) return;
+				if (cancel || !input.isConnected) return;
 				total += duration;
 				if (total > 900) throw Error("Batch exceeds 15 minutes.");
 				const hit = await processSound<Hit>(pcm, query);
@@ -211,6 +214,7 @@ function scan(
 							: "No matching sound. Try a different clip.",
 					);
 			} catch (e) {
+				if (cancel || !input.isConnected) return;
 				const line = document.createElement("p");
 				line.textContent = `Video ${i + 1} · ${e}`;
 				$("#list").append(line);
@@ -219,19 +223,28 @@ function scan(
 		input.disabled = false;
 		note();
 		$("#progress").replaceChildren();
-		const best = hits.sort((a, b) => b.hit.score - a.hit.score)[0];
-		if (best) {
-			const start = best.hit.offsetUs / 1e6,
-				shift = Math.max(0, -start);
-			done(
-				{
-					file: best.file,
-					start: Math.max(0, start),
-					length: Math.min(length - shift, best.duration - Math.max(0, start)),
-				},
-				shift,
-			);
+		if (cancel || !input.isConnected) return;
+		hits.sort((a, b) => b.hit.score - a.hit.score);
+		function offer(i: number) {
+			const best = hits[i];
+			if (best) {
+				const start = best.hit.offsetUs / 1e6,
+					shift = Math.max(0, -start);
+				done(
+					{
+						file: best.file,
+						start: Math.max(0, start),
+						length: Math.min(
+							length - shift,
+							best.duration - Math.max(0, start),
+						),
+					},
+					shift,
+					hits.length > 1 ? () => offer((i + 1) % hits.length) : undefined,
+				);
+			}
 		}
+		offer(0);
 	});
 }
 function player(a: Clip, b: Clip, sample = false) {
@@ -251,11 +264,24 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	seek(sample ? 4 : 0);
 	function reveal(n: number) {
+		if (n > 0 && (w.error || w.readyState < 2)) {
+			note("Waiting for the second view. Try again when ready.");
+			return;
+		}
+		note();
 		w.style.clipPath = `inset(0 ${100 - n}% 0 0)`;
 		$("#one").setAttribute("aria-pressed", String(n === 0));
 		$("#two").setAttribute("aria-pressed", String(n === 100));
 	}
 	reveal(0);
+	field("two").disabled = true;
+	w.onloadeddata = () => {
+		if (w.isConnected) field("two").disabled = false;
+	};
+	w.onerror = () => {
+		if (w.isConnected) note("Cannot play the second view. Try MP4 with H.264.");
+	};
+
 	click("#one", () => reveal(0));
 	click("#two", () => reveal(100));
 	const f = $("figure");
@@ -281,6 +307,7 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	click("#play", async () => {
 		if (!v.paused) return pause();
+		note();
 		try {
 			await Promise.all([v.play(), w.play()]);
 			$("#play").textContent = "Pause";
@@ -296,6 +323,10 @@ function player(a: Clip, b: Clip, sample = false) {
 	});
 	function tick() {
 		if (!v.isConnected) return;
+		if (v.ended || w.ended) {
+			pause();
+			seek(0);
+		}
 		if (!v.paused) {
 			const t = v.currentTime - a.start;
 			if (t >= a.length - 0.02) {
@@ -305,8 +336,14 @@ function player(a: Clip, b: Clip, sample = false) {
 				pause();
 				note("Buffering. Press Play to resume.");
 			} else {
-				if (Math.abs(w.currentTime - b.start - t) > 0.055 && !w.seeking)
-					w.currentTime = b.start + t;
+				if (
+					Math.abs(w.currentTime - b.start - t) > 0.055 &&
+					!w.seeking &&
+					!v.seeking
+				) {
+					if (v.muted) v.currentTime = a.start + w.currentTime - b.start;
+					else w.currentTime = b.start + t;
+				}
 				range.value = String(t);
 				$("output").textContent = time(t);
 			}
@@ -319,6 +356,14 @@ const micro = (s: number) => Math.round(s * 1e6);
 const hex = (bytes: Uint8Array) =>
 	Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
 const secret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+// Bound memory while verifying a reselected recording. This tree digest stays local.
+async function identify(blob: Blob) {
+	const hashes: string[] = [];
+	const chunk = 4 * 1024 * 1024;
+	for (let i = 0; i < blob.size; i += chunk)
+		hashes.push(await digest(blob.slice(i, i + chunk)));
+	return digest(new Blob(hashes));
+}
 async function digest(blob: Blob) {
 	return hex(
 		new Uint8Array(
@@ -390,7 +435,7 @@ function createRoom(clip: Clip, q: Float32Array) {
 				),
 			).join(""),
 		);
-		const fingerprint = await digest(clip.file);
+		const fingerprint = await identify(clip.file);
 		const { id, expires } = await api<{ id: string; expires: number }>(
 			"new",
 			owner,
@@ -462,6 +507,13 @@ function waiting(room: Room, file?: Blob) {
 		watch = "";
 	async function poll() {
 		if (!box.isConnected && !watch) return;
+		if (Date.now() >= expires) {
+			sessionStorage.removeItem("owner");
+			show(
+				'<aside><h1>Request expired</h1><a href="/">Return home</a></aside>',
+			);
+			return;
+		}
 		try {
 			const { clips, closed } = await api<{ clips: Result[]; closed: boolean }>(
 				`${id}/results`,
@@ -487,7 +539,7 @@ function waiting(room: Room, file?: Blob) {
 						box.innerHTML =
 							"<label class=pick>Reselect original<input id=reopen type=file></label>";
 						picker("reopen", "Reselect original", async ([f]) => {
-							if ((await digest(f)) !== room.fingerprint)
+							if ((await identify(f)) !== room.fingerprint)
 								throw Error("Different recording. Choose the original.");
 							waiting(room, f);
 						});
@@ -553,7 +605,7 @@ function receive(id: string, key: string, q: Query) {
 			.split("")
 			.map((v) => (v.charCodeAt(0) - 128) / 24),
 	);
-	scan(data, q.length / 1e6, (clip, shift) => {
+	scan(data, q.length / 1e6, (clip, shift, next) => {
 		show(
 			`<section><video playsinline loop controls></video></section><aside><em>Possible audio match</em><h1>Is this the view?</h1><p>Check the event, picture and sound. A replay can match too.</p><label>Length <output></output><input type=range id=len min=3 step=.01 max="${clip.length}" value="${clip.length}"></label><button class=primary id=encode>Preview exact clip</button><button id=again>Try another video</button><button id=keep>Keep private</button></aside>`,
 		);
@@ -574,6 +626,13 @@ function receive(id: string, key: string, q: Query) {
 			)
 				v.currentTime = clip.start;
 		};
+		if (next) {
+			$("#again").insertAdjacentHTML(
+				"beforebegin",
+				"<button id=next>Blocked? Next match</button>",
+			);
+			click("#next", next);
+		}
 		click("#again", () => receive(id, key, q));
 		click("#keep", decline);
 		click("#encode", async () => {
