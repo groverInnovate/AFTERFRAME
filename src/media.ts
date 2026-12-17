@@ -161,6 +161,7 @@ export async function cut(file: Blob, start: number, end: number) {
 		});
 		const v = new CanvasSource(canvas, { codec: "avc", bitrate: 4000000 });
 		const a = new AudioBufferSource({ codec: "aac", bitrate: 128000 });
+		output.setMetadataTags({ creationTime: null });
 		output.addVideoTrack(v);
 		output.addAudioTrack(a);
 		await output.start();

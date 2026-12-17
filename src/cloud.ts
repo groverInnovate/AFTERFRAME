@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { approval, request } from "./contract";
+import { approval, request, reusedRole } from "./contract";
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 export type Media = ReturnType<typeof approval.parse> & {
@@ -128,6 +128,7 @@ export async function coordinate(
 				return reply(400);
 			const grant = hash(a.grant),
 				receipt = hash(a.receipt);
+			if (reusedRole(r, grant, receipt)) return reply(409);
 			const old = r.clips.find(
 				(c) => c.grant === grant || c.receipt === receipt,
 			);

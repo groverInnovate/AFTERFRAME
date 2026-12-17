@@ -39,3 +39,19 @@ export const approval = z
 		type: z.literal("video/mp4"),
 	})
 	.refine((c) => c.receipt !== c.grant);
+
+// Compare hashes only. Same-role retries are handled by immutable body bindings.
+export function reusedRole(
+	room: {
+		owner: string;
+		invite: string;
+		clips: { grant: string; receipt: string }[];
+	},
+	grant: string,
+	receipt: string,
+) {
+	return (
+		[room.owner, room.invite].some((key) => key === grant || key === receipt) ||
+		room.clips.some((c) => c.grant === receipt || c.receipt === grant)
+	);
+}

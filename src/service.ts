@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
-import { approval, request } from "./contract";
+import { BufferSource, Input, MP4 } from "mediabunny";
+import { approval, request, reusedRole } from "./contract";
 
 const hash = (s: string | Buffer) =>
 	createHash("sha256").update(s).digest("hex");
@@ -20,16 +20,57 @@ type Room = ReturnType<typeof request.parse> & {
 	binding: string;
 };
 export async function validate(data: Buffer, length: number) {
+	if (data.length > 30 * 1024 * 1024 || length < 3000000 || length > 15000000)
+		return false;
+	// Only accept complete, non-fragmented MP4 containers from the clip path.
+	const boxes = new Set<string>();
+	for (let pos = 0; pos < data.length; ) {
+		if (pos + 8 > data.length) return false;
+		const size = data.readUInt32BE(pos),
+			name = data.toString("latin1", pos + 4, pos + 8);
+		if (
+			size < 8 ||
+			pos + size > data.length ||
+			boxes.has(name) ||
+			!["ftyp", "moov", "mdat", "free"].includes(name)
+		)
+			return false;
+		if ((pos === 0 && name !== "ftyp") || (name === "free" && size !== 8))
+			return false;
+		boxes.add(name);
+		pos += size;
+	}
+	if (!boxes.has("moov") || !boxes.has("mdat")) return false;
 	const input = new Input({
-		formats: ALL_FORMATS,
+		formats: [MP4],
 		source: new BufferSource(data),
 	});
 	try {
+		const { raw, ...tags } = await input.getMetadataTags();
+		if (
+			Object.keys(tags).length ||
+			Object.entries(raw ?? {}).some(
+				([k, v]) =>
+					k !== "©too" ||
+					typeof v !== "string" ||
+					!/^Lavf[0-9.]{1,24}$/.test(v),
+			)
+		)
+			return false;
 		const tracks = await input.getTracks(),
 			v = await input.getPrimaryVideoTrack(),
 			a = await input.getPrimaryAudioTrack();
 		return (
 			tracks.length === 2 &&
+			(
+				await Promise.all(
+					tracks.map(
+						async (t) =>
+							Math.abs(await t.getFirstTimestamp()) < 0.06 &&
+							Math.abs((await t.computeDuration()) - length / 1e6) < 0.06,
+					),
+				)
+			).every(Boolean) &&
 			v &&
 			a &&
 			(await v.getCodec()) === "avc" &&
@@ -167,6 +208,7 @@ export function service(now = Date.now) {
 					return end(400);
 				const receipt = hash(a.receipt),
 					grant = hash(a.grant);
+				if (reusedRole(r, grant, receipt)) return end(409);
 				const old = r.clips.find(
 					(c) => c.receipt === receipt || c.grant === grant,
 				);
@@ -194,7 +236,8 @@ export function service(now = Date.now) {
 			const c = r.clips.find((c) =>
 				op === "stage" ? c.grant === token : c.receipt === token,
 			);
-			if (!c || c.removed) return end(403);
+			if (!c) return end(403);
+			if (c.removed) return end(op === "withdraw" ? 200 : 403);
 			if (op === "withdraw") {
 				c.removed = true;
 				c.data = undefined;

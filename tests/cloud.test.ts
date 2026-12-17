@@ -67,12 +67,20 @@ test("cloud coordination binds capabilities, revocation and immutable objects", 
 		(await call(`${id}/approve`, invite, { ...c, save: true })).status,
 		409,
 	);
+	for (const badGrant of [
+		{ ...c, grant: invite, receipt: key() },
+		{ ...c, grant: key(), receipt: owner },
+		{ ...c, grant: receipt, receipt: key() },
+		{ ...c, grant: key(), receipt: grant },
+	])
+		assert.equal((await call(`${id}/approve`, invite, badGrant)).status, 409);
 	assert.equal((await call(`${id}/upload`, invite)).status, 403);
 	assert.equal((await call(`${id}/upload`, grant)).data.url, "upload");
 	assert.equal((await call(`${id}/complete`, receipt)).status, 200);
 	assert.equal((await call(`${id}/complete`, receipt)).status, 200);
 	const clip = state?.clips[0].id;
 	assert.equal((await call(`${id}/play`, owner, { clip })).data.url, "read");
+	assert.equal((await call(`${id}/withdraw`, receipt)).status, 200);
 	assert.equal((await call(`${id}/withdraw`, receipt)).status, 200);
 	assert.equal((await call(`${id}/play`, owner, { clip })).status, 403);
 	assert.equal((await call(`${id}/complete`, receipt)).status, 403);

@@ -23,6 +23,7 @@ try {
 		}
 		const { pcm } = await read(out);
 		return {
+			metadata: Object.keys(await input.getMetadataTags()),
 			count,
 			red,
 			peak: pcm.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
@@ -31,6 +32,7 @@ try {
 		};
 	});
 	console.log(report);
+	assert.deepEqual(report.metadata, []);
 	assert.ok(
 		report.count >= 92 &&
 			report.red < 10 &&

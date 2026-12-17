@@ -73,6 +73,13 @@ test("scope, binding, withdrawal, closure and expiry", async (t) => {
 	);
 	for (let i = 0; i < 2; i++)
 		assert.equal((await call("approve", invite, c)).status, 200);
+	for (const badGrant of [
+		{ ...c, grant: invite, receipt: key() },
+		{ ...c, grant: key(), receipt: owner },
+		{ ...c, grant: receipt, receipt: key() },
+		{ ...c, grant: key(), receipt: grant },
+	])
+		assert.equal((await call("approve", invite, badGrant)).status, 409);
 	assert.equal((await call("approve", invite, { ...c, shift: 1 })).status, 409);
 	assert.equal(
 		(await call("stage", grant, Buffer.alloc(bytes.length))).status,
@@ -91,6 +98,7 @@ test("scope, binding, withdrawal, closure and expiry", async (t) => {
 		),
 		bytes,
 	);
+	assert.equal((await call("withdraw", receipt)).status, 200);
 	assert.equal((await call("withdraw", receipt)).status, 200);
 	assert.equal((await call("play", owner, { clip: clips[0].id })).status, 403);
 	assert.equal((await call("complete", receipt)).status, 403);
@@ -118,4 +126,20 @@ test("scope, binding, withdrawal, closure and expiry", async (t) => {
 		(await api(`${(await second.json()).id}/results`, other)).status,
 		403,
 	);
+});
+test("rejects trailing bytes, truncated video and unknown metadata", async () => {
+	const { validate } = await import("../src/service");
+	const data = readFileSync("public/guard.mp4");
+	assert.ok(await validate(data, 6000000));
+	const tagged = Buffer.from(data);
+	const index = tagged.indexOf(Buffer.from("©too", "latin1"));
+	assert.ok(index > 0);
+	tagged.write("©xyz", index, "latin1");
+	for (const bad of [
+		data.subarray(0, -1),
+		Buffer.concat([data, Buffer.from("extra")]),
+		tagged,
+	]) {
+		assert.ok(!(await validate(bad, 6000000)));
+	}
 });
