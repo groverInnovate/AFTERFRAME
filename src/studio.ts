@@ -1,4 +1,5 @@
 import { analyze, render, type Source } from "./compose";
+import { matchesCue } from "./cues";
 import { plan } from "./director";
 import "./studio.css";
 
@@ -29,7 +30,7 @@ export function studio(
  <button id="undoEdit">Undo change</button></details>
  <button id="rebuild" class="primary">Update preview</button>
  <details id="memory"><summary>Find a moment</summary>
- <p>Search detected changes or add your own notes at the playhead. Notes disappear when you leave.</p>
+ <p>Search for “when was the camera blocked?” or label a moment yourself. People are only searchable through notes you add here. Notes disappear when you leave.</p>
  <label>Search cues and notes<input id="findCue" type="search" placeholder="Obstruction, motion, loud sound…"></label>
  <div id="cueResults"></div>
  <label>Note at current time<input id="cueText" maxlength="80" placeholder="Audience reaction"></label><button id="remember">Mark this instant</button></details>
@@ -234,30 +235,44 @@ export function studio(
 				list.append(row);
 			}
 		}
-		const notes = new Map<number, string>();
+		let rendered = data.shots;
+		const cameraAt = (t: number) =>
+			rendered.find((s) => s.from * step <= t && s.to * step > t)?.camera ?? 0;
+		const notes: Array<{ t: number; label: string; camera: number }> = [];
+
 		const search = get<HTMLInputElement>("#findCue"),
 			tag = get<HTMLInputElement>("#cueText");
 		function results() {
 			const list = get("#cueResults");
 			list.replaceChildren();
-			const terms = search.value.trim().toLowerCase().split(/\s+/);
-			const entries: Array<[number, string]> = [...notes];
+			const entries = [...notes];
 			data.cues.forEach((set, i) => {
 				for (const cue of set)
-					if (!data.cues[i - 1]?.has(cue)) entries.push([i * step, cue]);
+					if (cue !== "camera change" && !data.cues[i - 1]?.has(cue)) {
+						entries.push({ t: i * step, label: cue, camera: 0 });
+					}
 			});
-			for (const [t, label] of entries.sort((a, b) => a[0] - b[0])) {
-				if (
-					t < lo ||
-					t >= hi ||
-					!terms.every((term) => label.toLowerCase().includes(term))
-				)
+			for (const shot of rendered) {
+				const t = shot.from * step;
+				entries.push({
+					t,
+					label: t ? "camera change" : "start",
+					camera: shot.camera,
+				});
+			}
+			for (const { t, label, camera } of entries.sort((a, b) => a.t - b.t)) {
+				const description = `${sources[camera].name} · ${label}`;
+				if (t < lo || t >= hi || !matchesCue(search.value, description))
 					continue;
 				const b = document.createElement("button");
-				b.textContent = `${seconds(t)} s · ${label}`;
+				b.textContent = `${seconds(t)} s · ${description}`;
 				b.onclick = () => {
-					video.pause();
-					jump(t);
+					if (camera === 0 || camera === cameraAt(t))
+						switchView(camera === 0, t);
+					else {
+						switchView(false, t);
+						status.textContent = `Note from ${sources[camera].name}. Choose that camera to see its view.`;
+					}
 					screen.scrollIntoView({ block: "nearest" });
 				};
 				list.append(b);
@@ -268,7 +283,12 @@ export function studio(
 		search.oninput = results;
 		button("#remember").onclick = () => {
 			if (tag.value.trim()) {
-				notes.set(playhead(), tag.value.trim());
+				const t = playhead();
+				notes.push({
+					t,
+					label: tag.value.trim(),
+					camera: original ? 0 : cameraAt(t),
+				});
 				tag.value = search.value = "";
 				results();
 			}
@@ -301,6 +321,7 @@ export function studio(
 				lo = from;
 				hi = to;
 				dirty = false;
+				rendered = shots;
 				const focus = data.cues.findIndex(
 					(c, i) =>
 						c.has("possible obstruction") && i * step >= lo && i * step < hi,

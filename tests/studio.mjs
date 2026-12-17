@@ -19,7 +19,11 @@ try {
 	await p.waitForFunction(
 		() => document.querySelector("video").readyState >= 2,
 	);
+	await p.waitForFunction(() => !document.querySelector("video").seeking);
 	await p.screenshot({ path: "test-results/studio.jpg", fullPage: true });
+	const sample = p.waitForEvent("download");
+	await p.click("#saveFilm");
+	await (await sample).saveAs("test-results/recovered-sample.mp4");
 	assert.equal(await p.locator(".shot").count(), 3);
 	await p.click("#before");
 	await p.waitForFunction(
@@ -27,12 +31,12 @@ try {
 	);
 	await p.click("#after");
 	await p.click("#memory summary");
-	await p.fill("#findCue", "obstruction");
+	await p.fill("#findCue", "When was the camera blocked?");
 	assert.equal(await p.locator("#cueResults button").count(), 1);
 	await p.click("#cueResults button");
 	await p.fill("#cueText", "family reaction");
 	await p.click("#remember");
-	await p.fill("#findCue", "reaction");
+	await p.fill("#findCue", "Who captured my family reaction?");
 	assert.match(await p.locator("#cueResults").innerText(), /family reaction/);
 	await p.locator(".shot select").nth(1).selectOption("0");
 	assert.equal(await p.locator(".shot").count(), 1);
@@ -54,6 +58,16 @@ try {
 	assert.equal((await download).suggestedFilename(), "AFTERFRAME.mp4");
 	await p.click("#leave");
 	await p.waitForSelector("#two:enabled");
+	await p.context().setOffline(false);
+	await p.setViewportSize({ width: 1360, height: 850 });
+	await p.goto(new URL("/#recover", p.url()).href);
+	await p.waitForSelector("#saveFilm:enabled");
+	await p.waitForFunction(
+		() =>
+			document.querySelector("video").readyState >= 3 &&
+			!document.querySelector("video").seeking,
+	);
+	await p.screenshot({ path: "test-results/studio-desktop.jpg" });
 	assert.deepEqual(errors, []);
 	console.log(
 		"Offline recovery, comparison, cue search, lock, undo, audio override, trim and export passed.",

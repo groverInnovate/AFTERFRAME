@@ -81,6 +81,30 @@ function processSound<T>(
 type Clip = { file: Blob; start: number; length: number };
 type Hit = { offsetUs: number; score: number; decision: string };
 const time = (n: number) => `${n.toFixed(2)} s`;
+async function sampleMatch(recover: boolean) {
+	note("Checking the sample soundtrack…");
+	const [file, other] = await Promise.all(
+		["house", "stage"].map(async (n) => (await fetch(`/${n}.mp4`)).blob()),
+	);
+	const query = await processSound<Float32Array>(
+		(await read(file)).pcm.slice(8000, 72000),
+	);
+	const hit = await processSound<Hit>((await read(other)).pcm, query);
+	if (hit.decision !== "candidate") throw Error("Sample could not align.");
+	const original = { file, start: 1, length: 8 },
+		alternate = { file: other, start: hit.offsetUs / 1e6, length: 8 };
+	const compare = () => player(original, alternate, true);
+	if (recover)
+		launchStudio(
+			[
+				{ ...original, name: "Original", shift: 0 },
+				{ ...alternate, name: "Stage", shift: 0 },
+			],
+			compare,
+			true,
+		);
+	else compare();
+}
 function home() {
 	show(`<section><figure><video muted playsinline src="/house.mp4#t=5"></video></figure>
 <div class=row><small>01　/　HOUSE</small><input aria-label="Sample time" type=range min=0 max=10 step=.01 value=5><output>5.00 s</output></div></section>
@@ -133,20 +157,7 @@ function home() {
 		}
 	});
 	click("#demo", async () => {
-		note("Checking the sample soundtrack…");
-		const [file, other] = await Promise.all(
-			["house", "stage"].map(async (n) => (await fetch(`/${n}.mp4`)).blob()),
-		);
-		const query = await processSound<Float32Array>(
-			(await read(file)).pcm.slice(8000, 72000),
-		);
-		const hit = await processSound<Hit>((await read(other)).pcm, query);
-		if (hit.decision !== "candidate") throw Error("Sample could not align.");
-		player(
-			{ file, start: 1, length: 8 },
-			{ file: other, start: hit.offsetUs / 1e6, length: 8 },
-			true,
-		);
+		await sampleMatch(false);
 	});
 }
 function edit(
@@ -1151,6 +1162,13 @@ function receiptPage(id: string, receipt: string) {
 	});
 }
 async function boot() {
+	if (location.hash === "#recover") {
+		show(
+			"<aside><h1>Matching the sample</h1><p>Finding the other camera by sound…</p></aside>",
+		);
+		await sampleMatch(true);
+		return;
+	}
 	const [, id, key] = location.hash.split("/");
 	if (location.hash.startsWith("#guest/")) {
 		history.replaceState(null, "", "/");
@@ -1174,5 +1192,6 @@ boot().catch((e) => {
 	note(e);
 });
 window.addEventListener("hashchange", () => {
-	if (location.hash.startsWith("#guest/")) location.reload();
+	if (location.hash.startsWith("#guest/") || location.hash === "#recover")
+		location.reload();
 });

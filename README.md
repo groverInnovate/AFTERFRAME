@@ -45,3 +45,10 @@ With the dev server open, run `npm run test:internet` for the [external performa
 
 ## Additional checks
 Use `npm run test:mobile` in the active Python environment with the development server running to generate format variants, exercise cancellation, and inspect partial coverage. It requires Chrome with HEVC decoding. The inputs are synthetic. Use `npm run bench:field` for the offline scoring smoke test or see [the field protocol](docs/validation.md) for a private manifest. The larger field target is still open.
+
+## Recover a moment
+With the development server running, open [the eight-second recovery demo](http://localhost:5173/#recover) in desktop Chrome. Use **Original** and **Suggested cut** to check the same instant. Expand **Find a moment** and search for “when was the camera blocked?” Add your own private notes to find people or events by the words you supply. Pick a camera lock or a different microphone, then **Update preview** and **Save MP4**. The sample belongs to this project.
+
+For your own permitted footage, select an original, choose the interval, check videos on this device, confirm editing rights and select **Recover this moment**. For collaboration, the host must ask for editing and each guest must separately approve it. Try only synthetic clips in the development room. See [recovery design and limits](docs/recovery.md).
+
+With the development server running, `npm run test:studio` checks decoded output and offline interactions. `npm run test:group` checks editing permissions and withdrawal across three browser profiles.

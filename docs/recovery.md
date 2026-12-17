@@ -1,0 +1,15 @@
+# Local recovery studio
+
+The lab editor uses hand-written measurements. It does not identify people, infer emotions, generate frames, train on clips or send media to a model.
+
+## From sound to an edit
+1. The guest searches locally using the existing sound descriptor and checks the exact excerpt before sharing. The host receives only approved matches. The guest grants editing separately from viewing. In this prototype permission to edit also grants permission to save. A save-only approval never authorizes an edit.
+2. The host checks the received file digest. Before editing, the browser decodes the aligned first-channel audio again. It measures local offsets across three to seven regions, estimates clock drift using the median pairwise slope and excludes cameras that fail the timing checks. This can discard valid short or distorted recordings. The checks cannot distinguish identical backing tracks at different events. Always inspect the scene.
+3. The studio samples 96×64 views at roughly half-second intervals. Central detail, changes in darkness relative to that camera, clipping of highlights and shadows, and frame differences are clues. A dynamic program optimizes the sequence with a preference for the original, a cut penalty, hard locks, a minimum planned duration of 1.5 seconds and no camera outside its measured coverage. Lighting changes and intentional movement can fool it. Trimming can shorten boundary shots.
+4. A full-length microphone is recommended from level, clipping, quiet intervals and background level. The first channel runs continuously. There is no source separation, speech analysis or microphone switching during the film. Edited video uses actual time-aligned frames, fitted without stretching into 960×640 AVC with AAC audio. The encoder omits the creation date. Inspect the saved result for padding and timing before using it.
+5. Cue search indexes observable changes in the original and camera changes in the rendered cut. It matches keywords, a small English synonym list and private notes with time and camera labels. It cannot see who reacted without annotations. Notes and edit history are in memory and disappear on leaving the editor.
+
+## Boundaries
+Guest rights default to off. The editor checks owner results when opening, rendering and saving, and polls while open. Withdrawal closes dependent previews when the browser observes the change. No edited film is uploaded by the editor. Already delivered bytes and saved files cannot be recalled. This is application-level permission handling, not DRM. Use only material with informed permission.
+
+A successful sample does not establish field performance. The next evaluation should blind participants to which output is the best continuous camera and which is the suggested cut. Record missed obstructions, unnecessary switches, timing errors, preference, rejection and manual overrides. Include a case where one camera should win throughout. Follow the consent, negative tests and deletion procedure in validation.md. AWS and physical phone gates remain open.
