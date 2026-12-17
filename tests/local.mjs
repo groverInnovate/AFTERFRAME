@@ -13,7 +13,7 @@ try {
 		const p = await browser.newPage({ viewport: { width, height } });
 		p.setDefaultTimeout(7000);
 		p.on("pageerror", (e) => console.error(e.message));
-		await p.goto("http://localhost:5173");
+		await p.goto(process.env.AF_URL || "http://localhost:5173");
 		await p.waitForLoadState("networkidle");
 		const snap = async (name) => {
 			assert.ok(

@@ -8,3 +8,4 @@ test-results
 *.mov
 *.MOV
 *.mp4
+build/

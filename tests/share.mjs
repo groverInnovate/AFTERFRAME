@@ -15,7 +15,7 @@ try {
 	const click = (p, id) => p.locator(`#${id}`).click();
 	const snap = (p, name) =>
 		p.screenshot({ path: `output/playwright/${name}.jpg`, fullPage: true });
-	await h.goto("http://localhost:5173");
+	await h.goto(process.env.AF_URL || "http://localhost:5173");
 	await h.locator("#host").setInputFiles("public/house.mp4");
 	await click(h, "invite");
 	await h.fill("#name", "Host");
