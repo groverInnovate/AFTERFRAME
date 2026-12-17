@@ -37,3 +37,8 @@ With dev on 5173 run `npm run test:integration`, `npm run test:privacy` and `npm
 [Cloud boundaries](docs/cloud.md) · [Outstanding release gates](docs/release.md)
 
 After building, run `npm run test:expiry` for an isolated two-profile test with a simulated server clock.
+
+## Phones and cloud development
+On trusted HTTPS, open the lab URL in Chrome for Android or Safari on iPhone and use **Test this device with sample footage**. The check uses a bundled clip and does not submit it. Where supported, use Add to Home Screen. Keep private links and receipt tabs in the same browser. A localhost link points to the phone itself. There is no Android APK or signed iOS build.
+
+With the dev server open, run `npm run test:internet` for the [external performance test](docs/internet-test.md). `npm run test:device` uses desktop Chrome and Playwright WebKit. `npm run test:cloud` intercepts HTTP locally. `npm run test:infra` packages Lambda code and checks templates offline. See [AWS operations](docs/cloud.md) before deployment.
