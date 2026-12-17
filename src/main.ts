@@ -680,6 +680,7 @@ type Room = {
 	fingerprint: string;
 };
 type Result = {
+	edit?: boolean;
 	id: string;
 	save: boolean;
 	shift: number;
@@ -687,6 +688,7 @@ type Result = {
 	sha: string;
 };
 type Query = {
+	edit?: boolean;
 	name: string;
 	alias: string;
 	descriptor: string;
@@ -699,7 +701,13 @@ const field = (id: string) => $<HTMLInputElement>(`#${id}`);
 function createRoom(clip: Clip, q: Float32Array) {
 	show(`<aside><em>Private request · ${cloud ? "AWS development test" : "Local lab"}</em><h1>What will be shared?</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
 <label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=24></label>
-<label><input id=allow type=checkbox> Ask to save approved clips</label><button id=create class=primary>Create private link</button><a href="/">Cancel</a></aside>`);
+<label><input id=allow type=checkbox> Ask to save approved clips</label><label><input id=askEdit type=checkbox> Also ask to edit video and sound into a private MP4</label><button id=create class=primary>Create private link</button><a href="/">Cancel</a></aside>`);
+	field("askEdit").onchange = () => {
+		if (field("askEdit").checked) field("allow").checked = true;
+	};
+	field("allow").onchange = () => {
+		if (!field("allow").checked) field("askEdit").checked = false;
+	};
 	const owner = secret(),
 		invite = secret();
 	click("#create", async () => {
@@ -729,6 +737,7 @@ function createRoom(clip: Clip, q: Float32Array) {
 				hours,
 				descriptor,
 				save: field("allow").checked,
+				edit: field("askEdit").checked,
 			},
 		);
 		const room = {
@@ -783,6 +792,7 @@ function waiting(room: Room, file?: Blob) {
 		note("Closed to new uploads.");
 	});
 	const box = $("#results");
+	let editingIds: string[] = [];
 	let previous = "",
 		watch = "";
 	async function poll() {
@@ -800,7 +810,14 @@ function waiting(room: Room, file?: Blob) {
 				owner,
 			);
 			if (watch) {
-				if (!clips.some((c) => c.id === watch)) {
+				if (
+					editingIds.length
+						? !editingIds.every((key) =>
+								clips.some((c) => c.id === key && c.edit && c.save),
+							)
+						: !clips.some((c) => c.id === watch)
+				) {
+					watch = "";
 					waiting(room, file);
 					note("Angle withdrawn.");
 					return;
@@ -825,6 +842,82 @@ function waiting(room: Room, file?: Blob) {
 							})),
 							-1,
 						);
+					const allowed = clips.filter((c) => c.edit && c.save);
+					if (file && allowed.length) {
+						const original = file;
+						const editButton = document.createElement("button");
+						editButton.id = "combine";
+						editButton.className = "primary";
+						editButton.textContent = `Recover with ${allowed.length} edit-approved ${allowed.length === 1 ? "angle" : "angles"}`;
+						box.append(editButton);
+						click("#combine", async () => {
+							editButton.disabled = true;
+							const permit = async () => {
+								if (Date.now() >= expires) return false;
+								const fresh = await api<{ clips: Result[] }>(
+									`${id}/results`,
+									owner,
+								);
+								return (
+									Date.now() < expires &&
+									allowed.every((item) =>
+										fresh.clips.some(
+											(c) =>
+												c.id === item.id &&
+												c.sha === item.sha &&
+												c.edit &&
+												c.save,
+										),
+									)
+								);
+							};
+							try {
+								const inputs: Source[] = [
+									{
+										file: original,
+										start,
+										length: room.length,
+										shift: 0,
+										name: "Original",
+									},
+								];
+								for (const c of allowed) {
+									if (!editButton.isConnected) return;
+									const clip = await api<Blob>(
+										`${id}/play`,
+										owner,
+										{ clip: c.id },
+										true,
+									);
+									if ((await digest(clip)) !== c.sha)
+										throw Error("Recording changed. Reopen the request.");
+									inputs.push({
+										file: clip,
+										start: 0,
+										shift: c.shift / 1e6,
+										length: c.length / 1e6,
+										name: `Angle ${clips.indexOf(c) + 2}`,
+									});
+								}
+								if (!(await permit()) || !editButton.isConnected)
+									throw Error("Edit approval no longer available.");
+								editingIds = allowed.map((c) => c.id);
+								watch = editingIds[0];
+								launchStudio(
+									inputs,
+									() => {
+										watch = "";
+										editingIds = [];
+										waiting(room, original);
+									},
+									false,
+									permit,
+								);
+							} finally {
+								editButton.disabled = false;
+							}
+						});
+					}
 					if (!file) {
 						box.innerHTML =
 							"<label class=pick>Reselect original<input id=reopen type=file></label>";
@@ -889,6 +982,13 @@ function waiting(room: Room, file?: Blob) {
 				);
 				return;
 			}
+			if (editingIds.length && watch) {
+				watch = "";
+				editingIds = [];
+				waiting(room, file);
+				note("Edit closed because permission could not be verified.");
+				return;
+			}
 			note("Connection interrupted. Retrying…");
 		}
 		setTimeout(poll, 1800);
@@ -951,7 +1051,7 @@ function receive(id: string, key: string, q: Query) {
 	$("h1").textContent = `${q.name} is looking for a moment`;
 	$("aside").insertAdjacentHTML(
 		"beforeend",
-		`<p>Private viewing${q.save ? ", optional saving" : ""}. Expires ${date(q.expires)}. Requester name is self-reported.</p><button id=keep>Keep private</button>`,
+		`<p>Private viewing${q.save ? ", optional saving" : ""}${q.edit ? ", optional private film editing" : ""}. Expires ${date(q.expires)}. Requester name is self-reported.</p><button id=keep>Keep private</button>`,
 	);
 	click("#keep", decline);
 }
@@ -969,19 +1069,29 @@ function consent(
 	length: number,
 ) {
 	show(
-		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. No edited films. A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}<button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
+		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. ${q.edit ? "Editing is optional." : "No edited films."} A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}${q.edit ? "<label><input type=checkbox id=editFilm> Allow the requester to combine this clip and sound with other angles and save a private MP4. This also allows saving the excerpt.</label>" : ""}<button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
 	);
 	$("strong").textContent = q.name;
 	$<HTMLVideoElement>("video").src = url(blob);
 	click("#keep", decline);
 	const grant = secret(),
 		receipt = secret();
-	let rights: boolean | undefined;
+	if (q.edit) {
+		field("editFilm").onchange = () => {
+			if (field("editFilm").checked) field("save").checked = true;
+		};
+		field("save").onchange = () => {
+			if (!field("save").checked) field("editFilm").checked = false;
+		};
+	}
+	let rights: boolean | undefined, editing: boolean | undefined;
 	click("#approve", async () => {
 		const btn = field("approve");
 		btn.disabled = true;
 		field("keep").disabled = true;
 		rights ??= q.save && field("save").checked;
+		editing ??= Boolean(q.edit && rights && field("editFilm").checked);
+		if (q.edit) field("editFilm").disabled = true;
 		if (q.save) field("save").disabled = true;
 		try {
 			const sha = await digest(blob);
@@ -993,6 +1103,7 @@ function consent(
 				shift: micro(shift),
 				length: micro(length),
 				save: rights,
+				edit: editing,
 				sha,
 				bytes: blob.size,
 				audio: true,
@@ -1029,7 +1140,7 @@ function consent(
 }
 function receiptPage(id: string, receipt: string) {
 	show(
-		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy. Issued playback links can last up to 10 seconds. Saved copies remain.</p><button id=withdraw>Withdraw clip</button></aside>",
+		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy. Issued playback links can last up to 10 seconds. Saved copies and downloaded edits remain.</p><button id=withdraw>Withdraw clip</button></aside>",
 	);
 	click("#withdraw", async () => {
 		await api(`${id}/withdraw`, receipt);

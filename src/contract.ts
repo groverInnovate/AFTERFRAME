@@ -12,12 +12,14 @@ export const request = z
 		version: z.literal(1),
 		hours: z.int().min(1).max(24),
 		save: z.boolean(),
+		edit: z.boolean().default(false),
 		owner: secret,
 		invite: secret,
 	})
 	.refine(
 		(r) =>
 			r.owner !== r.invite &&
+			(!r.edit || r.save) &&
 			Buffer.from(r.descriptor, "base64").length ===
 				(Math.floor((Math.round(r.length * 0.008) - 512) / 80) + 1) * 56,
 	);
@@ -30,6 +32,7 @@ export const approval = z
 		shift: z.int().nonnegative(),
 		length: duration,
 		save: z.boolean(),
+		edit: z.boolean().default(false),
 		sha: secret,
 		bytes: z
 			.int()
@@ -38,7 +41,7 @@ export const approval = z
 		audio: z.literal(true),
 		type: z.literal("video/mp4"),
 	})
-	.refine((c) => c.receipt !== c.grant);
+	.refine((c) => c.receipt !== c.grant && (!c.edit || c.save));
 
 // Compare hashes only. Same-role retries are handled by immutable body bindings.
 export function reusedRole(

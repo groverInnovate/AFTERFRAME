@@ -79,7 +79,8 @@ export async function coordinate(
 				closed: r.closed,
 				clips: r.clips
 					.filter((c) => c.ready && !c.removed)
-					.map(({ id, sha, length, shift, save }) => ({
+					.map(({ id, sha, length, shift, edit, save }) => ({
+						edit,
 						id,
 						sha,
 						length,
@@ -111,9 +112,11 @@ export async function coordinate(
 	}
 	if (token === r.invite && !r.closed) {
 		if (op === "query") {
-			const { alias, name, length, descriptor, save, version, expires } = r;
+			const { alias, name, length, descriptor, edit, save, version, expires } =
+				r;
 			return reply(200, {
 				alias,
+				edit,
 				name,
 				length,
 				descriptor,
@@ -124,7 +127,11 @@ export async function coordinate(
 		}
 		if (op === "approve") {
 			const a = approval.parse(body);
-			if (a.shift + a.length > r.length || (a.save && !r.save))
+			if (
+				a.shift + a.length > r.length ||
+				(a.edit && !r.edit) ||
+				(a.save && !r.save)
+			)
 				return reply(400);
 			const grant = hash(a.grant),
 				receipt = hash(a.receipt);

@@ -172,7 +172,8 @@ export function service(now = Date.now) {
 						closed: r.closed,
 						clips: r.clips
 							.filter((c) => c.ready && !c.removed)
-							.map(({ id, shift, length, save, sha }) => ({
+							.map(({ id, shift, length, edit, save, sha }) => ({
+								edit,
 								id,
 								shift,
 								length,
@@ -191,9 +192,19 @@ export function service(now = Date.now) {
 				}
 			}
 			if (guest && op === "query") {
-				const { alias, name, descriptor, length, expires, save, version } = r;
+				const {
+					alias,
+					name,
+					descriptor,
+					length,
+					expires,
+					edit,
+					save,
+					version,
+				} = r;
 				return end(200, {
 					alias,
+					edit,
 					name,
 					descriptor,
 					length,
@@ -204,7 +215,11 @@ export function service(now = Date.now) {
 			}
 			if (guest && op === "approve") {
 				const a = approval.parse(data);
-				if (a.shift + a.length > r.length || (a.save && !r.save))
+				if (
+					a.shift + a.length > r.length ||
+					(a.edit && !r.edit) ||
+					(a.save && !r.save)
+				)
 					return end(400);
 				const receipt = hash(a.receipt),
 					grant = hash(a.grant);

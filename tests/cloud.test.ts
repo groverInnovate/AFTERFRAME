@@ -62,6 +62,11 @@ test("cloud coordination binds capabilities, revocation and immutable objects", 
 		audio: true,
 		type: "video/mp4",
 	};
+	assert.equal(
+		(await call(`${id}/approve`, invite, { ...c, save: true, edit: true }))
+			.status,
+		400,
+	);
 	assert.equal((await call(`${id}/approve`, invite, c)).status, 200);
 	assert.equal(
 		(await call(`${id}/approve`, invite, { ...c, save: true })).status,
