@@ -19,7 +19,7 @@ type Room = ReturnType<typeof request.parse> & {
 	id: string;
 	binding: string;
 };
-async function validate(data: Buffer, length: number) {
+export async function validate(data: Buffer, length: number) {
 	const input = new Input({
 		formats: ALL_FORMATS,
 		source: new BufferSource(data),

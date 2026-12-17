@@ -371,15 +371,54 @@ async function digest(blob: Blob) {
 		),
 	);
 }
+const cloud = import.meta.env.VITE_AF_CLOUD === "1";
+function transferURL(value: string) {
+	const u = new URL(value);
+	if (
+		u.protocol !== "https:" ||
+		!u.hostname.endsWith(".s3.ap-south-1.amazonaws.com") ||
+		u.username ||
+		u.password ||
+		u.port
+	)
+		throw Error("Unrecognized media store.");
+	return u;
+}
 async function api<T = unknown>(
 	path: string,
 	key: string,
 	body: unknown = {},
 	binary = false,
 ): Promise<T> {
+	if (cloud && body instanceof Blob) {
+		const grant = await api<{ url: string; checksum: string; ready?: boolean }>(
+			path.replace(/\/stage$/, "/upload"),
+			key,
+		);
+		if (!grant.ready) {
+			const uploaded = await fetch(transferURL(grant.url), {
+				method: "PUT",
+				body,
+				credentials: "omit",
+				redirect: "error",
+				headers: {
+					"Content-Type": "video/mp4",
+					"If-None-Match": "*",
+					"x-amz-checksum-sha256": grant.checksum,
+				},
+			});
+			if (!uploaded.ok && uploaded.status !== 412)
+				throw Error("Upload interrupted. Retry the approved clip.");
+		}
+		return {} as T;
+	}
 	const res = await fetch(`/v1/${path}`, {
 		method: "POST",
-		headers: { authorization: `Bearer ${key}`, "x-afterframe": "1" },
+		headers: {
+			"content-type": "application/json",
+			authorization: `Bearer ${key}`,
+			"x-afterframe": "1",
+		},
 		body:
 			body instanceof Blob ? await body.arrayBuffer() : JSON.stringify(body),
 		cache: "no-store",
@@ -388,6 +427,16 @@ async function api<T = unknown>(
 		throw Error("Link expired or unavailable. Ask for a fresh invitation.");
 	if (!res.ok && !(path.endsWith("/stage") && res.status === 409))
 		throw Error("Transfer rejected. Check the clip or request a new link.");
+	if (binary && cloud) {
+		const { url } = await res.json();
+		const download = await fetch(transferURL(url), {
+			cache: "no-store",
+			credentials: "omit",
+			redirect: "error",
+		});
+		if (!download.ok) throw Error("Playback expired. Reopen this angle.");
+		return download.blob() as Promise<T>;
+	}
 	return binary ? (res.blob() as Promise<T>) : res.json();
 }
 type Room = {
@@ -417,7 +466,7 @@ type Query = {
 const date = (ms: number) => new Date(ms).toLocaleString();
 const field = (id: string) => $<HTMLInputElement>(`#${id}`);
 function createRoom(clip: Clip, q: Float32Array) {
-	show(`<aside><em>Private request · Local lab</em><h1>What will be shared?</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
+	show(`<aside><em>Private request · ${cloud ? "AWS development test" : "Local lab"}</em><h1>What will be shared?</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
 <label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=24></label>
 <label><input id=allow type=checkbox> Ask to save approved clips</label><button id=create class=primary>Create private link</button><a href="/">Cancel</a></aside>`);
 	const owner = secret(),
@@ -467,7 +516,7 @@ function createRoom(clip: Clip, q: Float32Array) {
 function waiting(room: Room, file?: Blob) {
 	const { id, owner, invite, start, expires } = room;
 	show(
-		`<aside><em>Private request · This computer only</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. Open in another browser profile here. Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
+		`<aside><em>Private request · ${cloud ? "Private test devices" : "This computer only"}</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. ${cloud ? "Open on a device with lab access." : "Open in another browser profile here."} Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
 	);
 	const link = `${location.origin}/#guest/${id}/${invite}`;
 	field("link").value = link;
@@ -733,7 +782,7 @@ function consent(
 }
 function receiptPage(id: string, receipt: string) {
 	show(
-		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy and stops future access. Saved copies remain.</p><button id=withdraw>Withdraw clip</button></aside>",
+		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy. Issued playback links can last up to 10 seconds. Saved copies remain.</p><button id=withdraw>Withdraw clip</button></aside>",
 	);
 	click("#withdraw", async () => {
 		await api(`${id}/withdraw`, receipt);
