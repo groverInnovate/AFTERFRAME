@@ -23,6 +23,7 @@ export function studio(
  <fieldset disabled><div id="shots"></div>
  <label>Soundtrack<select id="mic"></select></label>
  <details><summary>Trim and adjust</summary>
+ <p id="timing"></p>
  <div class="row"><label>In (s)<input type="number" step=".01" id="trimStart" min="0" value="0"></label>
  <label>Out (s)<input type="number" step=".01" id="trimEnd" value="${sources[0].length}"></label></div>
  <button id="undoEdit">Undo change</button></details>
@@ -120,6 +121,7 @@ export function studio(
 		const data = await analyze(sources, signal);
 		signal.throwIfAborted();
 		const { step, scores, minimum } = data;
+		get("#timing").textContent = data.timing.join(" • ");
 		const mic = get<HTMLSelectElement>("#mic");
 		const left = get<HTMLInputElement>("#trimStart"),
 			right = get<HTMLInputElement>("#trimEnd");

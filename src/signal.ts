@@ -216,3 +216,51 @@ export function find(q: Float32Array, g: Float32Array) {
 		peaks,
 	};
 }
+
+// A second check on the exact aligned sound before a camera is eligible for
+// editing. The search result is a hypothesis, including for remote guests.
+export function verifyAlignment(reference: Float32Array, other: Float32Array) {
+	const q = describeSound(reference),
+		g = describeSound(other);
+	const match = find(q, g);
+	const frames = Math.min(q.length, g.length) / bands;
+	const count = Math.max(3, Math.min(7, Math.floor(frames / 105)));
+	const size = Math.floor(frames / count);
+	const offsets: number[] = [];
+	for (let k = 0; k < count; k++) {
+		const start = k * size + 12;
+		const values = Array.from({ length: 25 }, (_, d) =>
+			corr(q, g, start, start + d - 12, size - 24),
+		);
+		const peak = Math.max(...values);
+		const off = values.indexOf(peak);
+		const rivals = values.filter((_, i) => Math.abs(i - off) > 5);
+		const mean = rivals.reduce((a, b) => a + b, 0) / rivals.length;
+		if (peak > 0.12 && peak > mean + 0.045) offsets.push((off - 12) * 10);
+		else offsets.push(NaN);
+	}
+	const anchors = offsets
+		.map((ms, i) => ({ ms, i }))
+		.filter((x) => Number.isFinite(x.ms));
+	const slopes = anchors
+		.flatMap((x, i) =>
+			anchors.slice(i + 1).map((y) => (y.ms - x.ms) / (y.i - x.i)),
+		)
+		.sort((a, b) => a - b);
+	const driftMs = slopes.length
+		? slopes[Math.floor(slopes.length / 2)] * (count - 1)
+		: null;
+	const reliable =
+		match.decision === "candidate" &&
+		Math.abs(match.offsetUs) <= 30000 &&
+		anchors.length >= 3 &&
+		anchors.every(({ ms }) => Math.abs(ms) <= 30) &&
+		driftMs !== null &&
+		Math.abs(driftMs) <= 30;
+	return {
+		reliable,
+		anchors: anchors.length,
+		driftMs,
+		offsetMs: match.offsetUs / 1000,
+	};
+}

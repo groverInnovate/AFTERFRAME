@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeSound, find } from "../src/signal";
+import { describeSound, find, verifyAlignment } from "../src/signal";
 
 const tone = Float32Array.from(
 	{ length: 32000 },
@@ -78,4 +78,16 @@ test("noisy three-second anchor recovers the delayed guest with adjacent context
 	replay.set(guest);
 	replay.set(guest, 40000);
 	assert.notEqual(find(a, describeSound(replay)).decision, "candidate");
+});
+
+test("a proposed shot must agree at multiple times on the actual audio", () => {
+	const same = verifyAlignment(tone, tone);
+	assert.ok(same.reliable && same.anchors >= 3);
+	assert.equal(same.driftMs, 0);
+	const late = new Float32Array(tone.length);
+	late.set(tone.subarray(0, tone.length - 800), 800);
+	assert.equal(verifyAlignment(tone, late).reliable, false);
+	const jump = tone.slice();
+	jump.set(tone.subarray(15000, 31000), 16000);
+	assert.equal(verifyAlignment(tone, jump).reliable, false);
 });

@@ -18,6 +18,7 @@ import {
 } from "./director";
 import { CanvasSink, open } from "./media";
 
+import { verifyAlignment } from "./signal";
 export type Source = {
 	file: Blob;
 	start: number;
@@ -94,9 +95,44 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 	);
 	const cues = Array.from({ length: count }, () => new Set<string>());
 	const mics: number[] = [];
+	const timing: string[] = [];
+	let reference: Float32Array | undefined;
 	for (const [camera, source] of sources.entries()) {
 		signal.throwIfAborted();
 		mics.push(-Infinity);
+		let clip: AudioBuffer;
+		try {
+			clip = await soundtrack(source, source.shift, source.length, signal);
+			const context = new OfflineAudioContext(
+				1,
+				Math.floor(source.length * 8000),
+				8000,
+			);
+			const player = context.createBufferSource();
+			player.buffer = clip;
+			player.connect(context.destination);
+			player.start();
+			const samples = (await context.startRendering()).getChannelData(0);
+			if (camera === 0) reference = samples;
+			else {
+				const start = Math.round(source.shift * 8000);
+				if (!reference) throw Error("Missing reference");
+				const check = verifyAlignment(
+					reference.subarray(start, start + samples.length),
+					samples,
+				);
+				if (!check.reliable) throw Error("Timing uncertain");
+				timing.push(
+					`${source.name} · ${check.anchors} sound checks · ${Math.abs(check.offsetMs)} ms offset`,
+				);
+			}
+		} catch {
+			signal.throwIfAborted();
+			if (camera === 0)
+				throw Error("Cannot verify the original soundtrack. Try another clip.");
+			timing.push(`${source.name} skipped · Could not confirm matching audio`);
+			continue;
+		}
 		const input = open(source.file);
 		try {
 			const video = await input.getPrimaryVideoTrack();
@@ -155,7 +191,6 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 		}
 		if (covers(source, 0, length)) {
 			try {
-				const clip = await soundtrack(source, 0, length, signal);
 				const pcm = clip.getChannelData(0);
 				mics[camera] = audioQuality(pcm).score;
 				if (camera === 0) {
@@ -182,13 +217,17 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 			}
 		}
 	}
+	if (!scores.some((row) => row.slice(1).some(Number.isFinite)))
+		throw Error(
+			"No alternate view passed timing and video checks. Compare manually.",
+		);
 	const mic = mics.indexOf(Math.max(...mics));
 	if (!Number.isFinite(mics[mic]))
 		throw Error("No complete soundtrack. Try another recording.");
 	const minimum = Math.ceil(1.5 / step);
 	const shots = plan(scores, minimum);
 	for (const s of shots.slice(1)) cues[s.from].add("camera change");
-	return { scores, minimum, step, cues, mics, mic, shots };
+	return { scores, minimum, step, cues, mics, mic, shots, timing };
 }
 
 export async function render(
