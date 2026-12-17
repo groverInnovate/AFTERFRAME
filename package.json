@@ -17,7 +17,7 @@
     "fixtures:generate": "python3 fixtures/make.py",
     "bench:match": "node tests/bench.mjs",
     "test:integration": "tsx --test tests/service.test.ts",
-    "test:e2e": "node tests/local.mjs && node tests/share.mjs",
+    "test:e2e": "node tests/local.mjs && node tests/share.mjs && node tests/recovery.mjs",
     "test:privacy": "node tests/trim.mjs && node tests/share.mjs",
     "infra:synth": "node infra/dev.mjs",
     "test:expiry": "tsx tests/expiry.ts",

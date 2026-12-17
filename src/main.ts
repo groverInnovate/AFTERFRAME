@@ -286,7 +286,7 @@ function scan(
 function player(a: Clip, b: Clip, sample = false) {
 	const label = sample ? "Stage" : "Angle 2";
 	show(
-		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p>Drag across the picture or choose a camera. Check the event and the view yourself.</p><div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
+		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>Drag across the picture or choose a camera. Check the event and the view yourself.</p><div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
@@ -302,7 +302,7 @@ function player(a: Clip, b: Clip, sample = false) {
 	};
 	function seek(t: number) {
 		v.currentTime = a.start + t;
-		w.currentTime = b.start + t;
+		if (!w.error) w.currentTime = b.start + t;
 		range.value = String(t);
 		$("output").textContent = time(t);
 	}
@@ -323,7 +323,17 @@ function player(a: Clip, b: Clip, sample = false) {
 		if (w.isConnected) field("two").disabled = false;
 	};
 	w.onerror = () => {
-		if (w.isConnected) note("Cannot play the second view. Try MP4 with H.264.");
+		if (!w.isConnected) return;
+		pause();
+		w.muted = true;
+		v.muted = false;
+		reveal(0);
+		field("two").disabled = field("sound").disabled = true;
+		$("#sound").textContent = "Sound 1";
+		f.onpointerdown = f.onpointermove = null;
+		$("aside h1").textContent = "Original view";
+		$("#angleHelp").textContent =
+			"Second view unavailable. You can still play the original recording.";
 	};
 
 	click("#one", () => reveal(0));
@@ -351,11 +361,15 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	click("#play", async () => {
 		if (!v.paused) return pause();
+		const originalOnly = Boolean(w.error);
 		note();
 		try {
-			await Promise.all([v.play(), w.play()]);
+			if (originalOnly) await v.play();
+			else await Promise.all([v.play(), w.play()]);
+			if (v.paused || !v.isConnected) return;
 			$("#play").textContent = "Pause";
 		} catch {
+			if (!v.isConnected || (!originalOnly && w.error)) return;
 			pause();
 			note("Playback unavailable. Try Chrome with H.264/AAC.");
 		}
@@ -367,7 +381,7 @@ function player(a: Clip, b: Clip, sample = false) {
 	});
 	function tick() {
 		if (!v.isConnected) return;
-		if (v.ended || w.ended) {
+		if (v.ended || (!w.error && w.ended)) {
 			pause();
 			seek(0);
 		}
@@ -376,11 +390,12 @@ function player(a: Clip, b: Clip, sample = false) {
 			if (t >= a.length - 0.02) {
 				pause();
 				seek(0);
-			} else if (v.readyState < 2 || w.readyState < 2) {
+			} else if (v.readyState < 2 || (!w.error && w.readyState < 2)) {
 				pause();
 				note("Buffering. Press Play to resume.");
 			} else {
 				if (
+					!w.error &&
 					Math.abs(w.currentTime - b.start - t) > 0.055 &&
 					!w.seeking &&
 					!v.seeking
