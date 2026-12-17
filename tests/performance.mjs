@@ -106,7 +106,16 @@ try {
 			rows.filter((r) => r.correct).length,
 			rows.reduce((n, r) => n + r.false, 0),
 		);
-		if (rows.some((r) => r.false || (r.top !== null && !r.correct)))
+		const errors = rows
+			.filter((r) => r.correct)
+			.map((r) => Math.abs(r.error))
+			.sort((a, b) => a - b);
+		const centile = (p) => errors[Math.ceil(p * errors.length) - 1] ?? null;
+		console.log("Absolute error ms", { p50: centile(0.5), p95: centile(0.95) });
+		if (
+			errors.length < 10 ||
+			rows.some((r) => r.false || (r.top !== null && !r.correct))
+		)
 			process.exitCode = 1;
 	}
 	for (const i of [0, 4, 8]) {

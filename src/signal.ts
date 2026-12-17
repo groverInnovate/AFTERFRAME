@@ -89,22 +89,29 @@ function onsetConsensus(
 	i: number,
 	k: number,
 	size: number,
+	margin = 0,
 ) {
+	// Only materialize onset features near the winning overlap.
+	const origin = Math.max(0, k - 29);
 	const a = flux(q),
-		b = flux(g);
+		b = flux(g.subarray(origin * bands, (k + 3 * size + margin + 24) * bands));
 	return [0, 1, 2].map((part) => {
 		const scores = [];
 		// Compare the central peak with nearby wrong offsets on exactly the same support.
 		const anchor = k + part * size;
-		const left = Math.max(0, 29 - anchor, 5 - i - part * size);
-		const right = Math.max(0, anchor + size + 24 - b.length / bands);
+		const left = Math.max(-margin, 29 + origin - anchor, 5 - i - part * size);
+		const right = Math.max(
+			-margin,
+			i + part * size + size - q.length / bands,
+			anchor + size + 24 - origin - b.length / bands,
+		);
 		for (let d = -24; d <= 24; d++)
 			scores.push(
 				(corr(
 					a,
 					b,
 					i + part * size + left,
-					anchor + left + d,
+					anchor + left + d - origin,
 					size - left - right,
 				) +
 					corr(
@@ -182,10 +189,21 @@ export function find(q: Float32Array, g: Float32Array) {
 	let method = "spectral";
 	if (decision === "insufficient" && size >= 90 && best - rival >= 0.09) {
 		const shifts = onsetConsensus(q, g, i, k, size);
-		const residual = Math.max(...shifts.map(Math.abs)) * 10000;
+		let residual = Math.max(...shifts.map(Math.abs)) * 10000;
+		// A short noisy anchor may need adjacent context. Reject contrary shifts
+		// and require at least one independently resolved, unexpanded window.
+		const wider =
+			residual > 30000 &&
+			m <= 500 &&
+			shifts.some((x) => x !== 99) &&
+			shifts.every((x) => x === 99 || Math.abs(x) <= 3);
+		if (wider) {
+			const broad = onsetConsensus(q, g, i, k, size, Math.floor(size / 2));
+			residual = Math.max(...broad.map(Math.abs)) * 10000;
+		}
 		if (residual <= 30000) {
 			decision = "candidate";
-			method = "onset-consensus";
+			method = wider ? "extended-onsets" : "onset-consensus";
 			residualUs = residual;
 		}
 	}

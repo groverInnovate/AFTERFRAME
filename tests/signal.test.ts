@@ -57,3 +57,25 @@ test("distinct acoustic changes survive independent microphone interference", ()
 	assert.equal(result.decision, "candidate");
 	assert.ok(Math.abs(result.offsetUs) <= 30000);
 });
+
+test("noisy three-second anchor recovers the delayed guest with adjacent context", () => {
+	let state = 2;
+	function noise() {
+		state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+		return 0.28 * (state / 4294967296 - 0.5);
+	}
+	const x = tone.slice(0, 24000);
+	const a = describeSound(x.map((v) => v * 0.22 + noise()));
+	const guest = Float32Array.from(
+		{ length: 40000 },
+		(_, i) => (x[i - 8000] ?? 0) * 0.22 + noise(),
+	);
+	const result = find(a, describeSound(guest));
+	assert.equal(result.method, "extended-onsets");
+	assert.equal(result.decision, "candidate");
+	assert.ok(Math.abs(result.offsetUs - 1000000) <= 30000);
+	const replay = new Float32Array(80000);
+	replay.set(guest);
+	replay.set(guest, 40000);
+	assert.notEqual(find(a, describeSound(replay)).decision, "candidate");
+});
