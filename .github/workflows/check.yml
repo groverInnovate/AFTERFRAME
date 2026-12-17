@@ -22,3 +22,4 @@ jobs:
           node tests/trim.mjs
           npm run bench:match
           node tests/local.mjs
+          node tests/share.mjs

@@ -16,7 +16,9 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "fixtures:generate": "python3 fixtures/make.py",
     "bench:match": "node tests/bench.mjs",
-    "test:integration": "tsx --test tests/service.test.ts"
+    "test:integration": "tsx --test tests/service.test.ts",
+    "test:e2e": "node tests/local.mjs && node tests/share.mjs",
+    "test:privacy": "node tests/trim.mjs && node tests/share.mjs"
   },
   "keywords": [],
   "author": "",

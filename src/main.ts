@@ -1,6 +1,6 @@
 import "./style.css";
 import DSP from "./dsp?worker&inline";
-import { CanvasSink, open, read } from "./media";
+import { CanvasSink, cut, open, read } from "./media";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
 	document.querySelector<T>(s) as T;
@@ -87,7 +87,7 @@ function edit(
 	show(`<section><video playsinline controls></video><canvas width=720 height=128></canvas>
 <label>In <output id=a></output><input type=range id=left min=0 step=.01></label>
 <label>Out <output id=b></output><input type=range id=right min=3 step=.01></label></section>
-<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Choose 3–15 seconds with distinctive sound.</p><button id=local class=primary>Check on this device</button></aside>`);
+<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Choose 3–15 seconds with distinctive sound.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
 	const video = $<HTMLVideoElement>("video");
 	video.src = url(file);
 	const l = $<HTMLInputElement>("#left"),
@@ -145,6 +145,14 @@ function edit(
 			}
 		})().catch(() => note("Filmstrip unavailable. Use the waveform."));
 	}
+	click("#invite", async () => {
+		const start = +l.value,
+			length = +r.value - start;
+		const q = await processSound<Float32Array>(
+			pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
+		);
+		createRoom({ file, start, length }, q);
+	});
 	click("#local", async () => {
 		const start = +l.value,
 			length = +r.value - start;
@@ -307,4 +315,387 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	tick();
 }
-home();
+const micro = (s: number) => Math.round(s * 1e6);
+const hex = (bytes: Uint8Array) =>
+	Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
+const secret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+async function digest(blob: Blob) {
+	return hex(
+		new Uint8Array(
+			await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()),
+		),
+	);
+}
+async function api<T = unknown>(
+	path: string,
+	key: string,
+	body: unknown = {},
+	binary = false,
+): Promise<T> {
+	const res = await fetch(`/v1/${path}`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${key}`, "x-afterframe": "1" },
+		body:
+			body instanceof Blob ? await body.arrayBuffer() : JSON.stringify(body),
+		cache: "no-store",
+	});
+	if (res.status === 403)
+		throw Error("Link expired or unavailable. Ask for a fresh invitation.");
+	if (!res.ok && !(path.endsWith("/stage") && res.status === 409))
+		throw Error("Transfer rejected. Check the clip or request a new link.");
+	return binary ? (res.blob() as Promise<T>) : res.json();
+}
+type Room = {
+	owner: string;
+	invite: string;
+	id: string;
+	expires: number;
+	start: number;
+	length: number;
+	fingerprint: string;
+};
+type Result = {
+	id: string;
+	save: boolean;
+	shift: number;
+	length: number;
+	sha: string;
+};
+type Query = {
+	name: string;
+	alias: string;
+	descriptor: string;
+	expires: number;
+	length: number;
+	save: boolean;
+};
+const date = (ms: number) => new Date(ms).toLocaleString();
+const field = (id: string) => $<HTMLInputElement>(`#${id}`);
+function createRoom(clip: Clip, q: Float32Array) {
+	show(`<aside><em>Private request · Local lab</em><h1>What will be shared?</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
+<label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=24></label>
+<label><input id=allow type=checkbox> Ask to save approved clips</label><button id=create class=primary>Create private link</button><a href="/">Cancel</a></aside>`);
+	const owner = secret(),
+		invite = secret();
+	click("#create", async () => {
+		const name = field("name").value.trim(),
+			alias = field("alias").value.trim(),
+			hours = +field("hours").value;
+		if (!name || !alias || !Number.isInteger(hours) || hours < 1 || hours > 24)
+			throw Error("Enter both names and 1–24 hours.");
+		const descriptor = btoa(
+			Array.from(q, (v) =>
+				String.fromCharCode(
+					Math.max(0, Math.min(255, Math.round(24 * v) + 128)),
+				),
+			).join(""),
+		);
+		const fingerprint = await digest(clip.file);
+		const { id, expires } = await api<{ id: string; expires: number }>(
+			"new",
+			owner,
+			{
+				owner,
+				invite,
+				alias,
+				name,
+				version: 1,
+				length: micro(clip.length),
+				hours,
+				descriptor,
+				save: field("allow").checked,
+			},
+		);
+		const room = {
+			id,
+			expires,
+			owner,
+			invite,
+			start: clip.start,
+			length: clip.length,
+			fingerprint,
+		};
+		sessionStorage.setItem("owner", JSON.stringify(room));
+		waiting(room, clip.file);
+	});
+}
+function waiting(room: Room, file?: Blob) {
+	const { id, owner, invite, start, expires } = room;
+	show(
+		`<aside><em>Private request · This computer only</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. Open in another browser profile here. Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
+	);
+	const link = `${location.origin}/#guest/${id}/${invite}`;
+	field("link").value = link;
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(link);
+			note("Invitation copied.");
+		} catch {
+			field("link").select();
+			note("Copy the selected link.");
+		}
+	}
+	click("#copy", copy);
+	click("#share", async () => {
+		try {
+			await navigator.share({
+				text: "Did you film this part? Check your clips privately. You choose what to send.",
+				url: link,
+			});
+		} catch {
+			await copy();
+		}
+	});
+	const call = (op: string) => api(`${id}/${op}`, owner);
+	click("#delete", async () => {
+		await call("delete");
+		sessionStorage.removeItem("owner");
+		home();
+		note("Request and approved clips deleted.");
+	});
+	click("#close", async () => {
+		await call("close");
+		note("Closed to new uploads.");
+	});
+	const box = $("#results");
+	let previous = "",
+		watch = "";
+	async function poll() {
+		if (!box.isConnected && !watch) return;
+		try {
+			const { clips, closed } = await api<{ clips: Result[]; closed: boolean }>(
+				`${id}/results`,
+				owner,
+			);
+			if (watch) {
+				if (!clips.some((c) => c.id === watch)) {
+					waiting(room, file);
+					note("Angle withdrawn.");
+					return;
+				}
+			} else if (box.isConnected) {
+				$("h1").textContent = clips.length
+					? "Approved angles"
+					: closed
+						? "Uploads closed"
+						: "Waiting for angles";
+				const state = JSON.stringify(clips);
+				if (state !== previous) {
+					previous = state;
+					box.replaceChildren();
+					if (!file) {
+						box.innerHTML =
+							"<label class=pick>Reselect original<input id=reopen type=file></label>";
+						picker("reopen", "Reselect original", async ([f]) => {
+							if ((await digest(f)) !== room.fingerprint)
+								throw Error("Different recording. Choose the original.");
+							waiting(room, f);
+						});
+					} else
+						for (const [i, c] of clips.entries()) {
+							const button = document.createElement("button");
+							button.id = i ? `view${i}` : "view";
+							button.textContent = `View angle ${i + 1}`;
+							box.append(button);
+							const original = file;
+							click(`#${button.id}`, async () => {
+								const blob = await api<Blob>(
+									`${id}/play`,
+									owner,
+									{ clip: c.id },
+									true,
+								);
+								if ((await digest(blob)) !== c.sha || !box.isConnected)
+									throw Error("Angle unavailable.");
+								watch = c.id;
+								const length = c.length / 1e6;
+								player(
+									{ file: original, start: start + c.shift / 1e6, length },
+									{ file: blob, start: 0, length },
+								);
+								$("aside").insertAdjacentHTML(
+									"beforeend",
+									"<button id=back>Back to request</button>",
+								);
+								click("#back", () => {
+									watch = "";
+									waiting(room, file);
+								});
+								if (c.save) {
+									const a = document.createElement("a");
+									a.href = url(blob);
+									a.id = "download";
+									a.download = "approved.mp4";
+									a.textContent = "Save approved clip";
+									$("aside").append(a);
+								}
+							});
+						}
+				}
+			}
+		} catch (e) {
+			if (String(e).includes("expired") || Date.now() >= expires) {
+				sessionStorage.removeItem("owner");
+				show(
+					'<aside><h1>Request expired or unavailable</h1><a href="/">Return home</a></aside>',
+				);
+				return;
+			}
+			note("Connection interrupted. Retrying…");
+		}
+		setTimeout(poll, 1800);
+	}
+	void poll();
+}
+function receive(id: string, key: string, q: Query) {
+	const data = Float32Array.from(
+		atob(q.descriptor)
+			.split("")
+			.map((v) => (v.charCodeAt(0) - 128) / 24),
+	);
+	scan(data, q.length / 1e6, (clip, shift) => {
+		show(
+			`<section><video playsinline loop controls></video></section><aside><em>Possible audio match</em><h1>Is this the view?</h1><p>Check the event, picture and sound. A replay can match too.</p><label>Length <output></output><input type=range id=len min=3 step=.01 max="${clip.length}" value="${clip.length}"></label><button class=primary id=encode>Preview exact clip</button><button id=again>Try another video</button><button id=keep>Keep private</button></aside>`,
+		);
+		const v = $<HTMLVideoElement>("video");
+		v.src = url(clip.file);
+		v.currentTime = clip.start;
+		const len = field("len");
+		function trim() {
+			$("output").textContent = time(+len.value);
+			v.currentTime = clip.start;
+		}
+		len.oninput = trim;
+		trim();
+		v.ontimeupdate = () => {
+			if (
+				v.currentTime > clip.start + +len.value ||
+				v.currentTime < clip.start - 0.1
+			)
+				v.currentTime = clip.start;
+		};
+		click("#again", () => receive(id, key, q));
+		click("#keep", decline);
+		click("#encode", async () => {
+			const length = +len.value;
+			if (length > clip.length + 0.000001 || clip.length < 3)
+				throw Error("Too little coverage. Choose another video.");
+			note("Encoding only the selected interval…");
+			v.pause();
+			try {
+				const blob = await cut(clip.file, clip.start, clip.start + length);
+				if (v.isConnected) consent(id, key, q, blob, shift, length);
+			} catch (e) {
+				note(
+					`${e} Trim manually at ${time(clip.start)} to ${time(clip.start + length)}. Nothing uploaded.`,
+				);
+			}
+		});
+	});
+	$("em").textContent = `${q.alias} · ${time(q.length / 1e6)}`;
+	$("h1").textContent = `${q.name} is looking for a moment`;
+	$("aside").insertAdjacentHTML(
+		"beforeend",
+		`<p>Private viewing${q.save ? ", optional saving" : ""}. Expires ${date(q.expires)}. Requester name is self-reported.</p><button id=keep>Keep private</button>`,
+	);
+	click("#keep", decline);
+}
+function decline() {
+	show(
+		'<aside><h1>Kept private</h1><p>No clip sent.</p><a href="/">Back home</a></aside>',
+	);
+}
+function consent(
+	id: string,
+	key: string,
+	q: Query,
+	blob: Blob,
+	shift: number,
+	length: number,
+) {
+	show(
+		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. No edited films. A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}<button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
+	);
+	$("strong").textContent = q.name;
+	$<HTMLVideoElement>("video").src = url(blob);
+	click("#keep", decline);
+	const grant = secret(),
+		receipt = secret();
+	let rights: boolean | undefined;
+	click("#approve", async () => {
+		const btn = field("approve");
+		btn.disabled = true;
+		field("keep").disabled = true;
+		rights ??= q.save && field("save").checked;
+		if (q.save) field("save").disabled = true;
+		try {
+			const sha = await digest(blob);
+			await api(`${id}/approve`, key, {
+				receipt,
+				grant,
+				revision: 1,
+				consent: 1,
+				shift: micro(shift),
+				length: micro(length),
+				save: rights,
+				sha,
+				bytes: blob.size,
+				audio: true,
+				type: "video/mp4",
+			});
+			sessionStorage.setItem("receipt", JSON.stringify({ id, receipt }));
+			await api(`${id}/stage`, grant, blob);
+			await api(`${id}/complete`, receipt);
+			receiptPage(id, receipt);
+		} catch (e) {
+			btn.disabled = false;
+			btn.textContent = "Retry approved transfer";
+			note(e);
+			field("keep").disabled = false;
+			field("keep").textContent = "Stop and withdraw";
+			click("#keep", async () => {
+				await api(`${id}/withdraw`, receipt);
+				sessionStorage.removeItem("receipt");
+				home();
+			});
+		}
+	});
+}
+function receiptPage(id: string, receipt: string) {
+	show(
+		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy and stops future access. Saved copies remain.</p><button id=withdraw>Withdraw clip</button></aside>",
+	);
+	click("#withdraw", async () => {
+		await api(`${id}/withdraw`, receipt);
+		sessionStorage.removeItem("receipt");
+		show(
+			"<aside><h1>Clip withdrawn</h1><p>The hosted copy was removed.</p></aside>",
+		);
+	});
+}
+async function boot() {
+	const [, id, key] = location.hash.split("/");
+	if (location.hash.startsWith("#guest/")) {
+		history.replaceState(null, "", "/");
+		if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{64}$/.test(key))
+			throw Error("Invalid invitation");
+		receive(id, key, await api<Query>(`${id}/query`, key));
+		return;
+	}
+	const receipt = sessionStorage.getItem("receipt"),
+		room = sessionStorage.getItem("owner");
+	if (receipt) {
+		const r = JSON.parse(receipt);
+		receiptPage(r.id, r.receipt);
+	} else if (room) waiting(JSON.parse(room));
+	else home();
+}
+boot().catch((e) => {
+	show(
+		'<aside><h1>Cannot open request</h1><a href="/">Return home</a></aside>',
+	);
+	note(e);
+});
+window.addEventListener("hashchange", () => {
+	if (location.hash.startsWith("#guest/")) location.reload();
+});
