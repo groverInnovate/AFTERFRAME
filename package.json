@@ -1,0 +1,35 @@
+{
+  "name": "afterframe",
+  "version": "0.0.1",
+  "description": "",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "dev": "vite",
+    "demo": "vite preview",
+    "lint": "biome check src tests",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [],
+  "author": "",
+  "packageManager": "npm@10.9.8",
+  "type": "module",
+  "dependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "fft.js": "^4.0.4",
+    "mediabunny": "^1.66.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "zod": "^4.6.7"
+  }
+}

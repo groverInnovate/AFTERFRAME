@@ -1,0 +1,10 @@
+node_modules
+.venv
+dist
+public/*.mp4
+*.wav
+test-results
+.env*
+*.mov
+*.MOV
+*.mp4

@@ -1,0 +1,4 @@
+# Decisions
+Single strict TS project with npm 10.9.8 on Node 22. Small DOM views keep media elements stable. Split packages or introduce React if state grows. Selected files → local analysis → explicitly shared spectral descriptor → local guest review → approved encoded bytes only → owner → deletion. No tracking, library access, synthesis or public feed. Only original procedural images and sound for fixtures. No study media. Fonts via Fontsource (OFL), Mediabunny MPL-2.0, fft.js MIT. Codec rights review pending before distribution.
+
+Checked https://www.wemakedevs.org/aws/rules and https://www.wemakedevs.org/aws/winter Dec 17. Dec 17–20 event, new work during event, Indian university students 18+ with verified enrollment and check-in. AWS must appear in demo. Public code, YouTube under three minutes and writeup crediting tools (OpenAI Codex). Credits conditional. No eligibility or funding assumed.
