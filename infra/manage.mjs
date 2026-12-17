@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { checkServices } from "./preflight.mjs";
 import { ensureBudget } from "./budget.mjs";
 
 const cli = existsSync("build/tools/aws") ? "build/tools/aws" : "aws";
@@ -134,16 +135,7 @@ function run() {
 		);
 		return;
 	}
-	for (const file of ["bootstrap", "stack"])
-		aws(
-			"cloudformation",
-			"validate-template",
-			"--template-body",
-			`file://${dir}/${file}.json`,
-		);
-	const limits = aws("lambda", "get-account-settings").AccountLimit;
-	if (limits.UnreservedConcurrentExecutions < 3)
-		throw Error("Insufficient Lambda concurrency");
+	checkServices(aws, dir);
 	const localEmail = join(safe, "budget-email");
 	let contact = existsSync(localEmail)
 		? readFileSync(localEmail, "utf8").trim()

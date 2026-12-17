@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { ensureBudget } from "../infra/budget.mjs";
+import { checkServices } from "../infra/preflight.mjs";
 
 const resources = JSON.parse(readFileSync("build/dev/stack.json")).Resources;
 const gate = resources.Gate.Properties.FunctionCode["Fn::Sub"];
@@ -60,3 +61,29 @@ assert.throws(
 console.log(
 	"Offline origin gate, private buckets and budget response parsing passed",
 );
+assert.throws(
+	() =>
+		checkServices((service) => {
+			throw Error(
+				service === "lambda"
+					? "SubscriptionRequiredException"
+					: "OptInRequired",
+			);
+		}, "offline"),
+	/OptInRequired\nSubscriptionRequiredException/,
+);
+for (const limit of [undefined, 2, 3]) {
+	const calls = [];
+	const probe = () =>
+		checkServices((...args) => {
+			calls.push(args.at(-1));
+			return { AccountLimit: { UnreservedConcurrentExecutions: limit } };
+		}, "offline");
+	if (limit === 3) probe();
+	else assert.throws(probe, /concurrency/);
+	assert.deepEqual(calls, [
+		"file://offline/bootstrap.json",
+		"file://offline/stack.json",
+		"get-account-settings",
+	]);
+}
