@@ -1,0 +1,130 @@
+import FFT from "fft.js";
+
+const bands = 56;
+export function describeSound(x: Float32Array) {
+	const n = Math.floor((x.length - 512) / 80) + 1;
+	if (n < 200) throw Error("Too little sound to check.");
+	const fft = new FFT(512),
+		bins = fft.createComplexArray(),
+		frame = new Float32Array(512);
+	const window = Float32Array.from(
+		frame,
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / 511),
+	);
+	const data = new Float32Array(n * bands);
+	let power = 0,
+		clipped = 0;
+	for (const v of x) {
+		power += v * v;
+		if (Math.abs(v) >= 0.999) clipped++;
+	}
+	if (power / x.length < 0.000001 || clipped > x.length * 0.1)
+		throw Error(
+			"Quiet or clipped audio. Choose a clearer passage or share manually.",
+		);
+	for (let t = 0; t < n; t++) {
+		for (let i = 0; i < 512; i++) frame[i] = x[t * 80 + i] * window[i];
+		fft.realTransform(bins, frame);
+		let mean = 0;
+		for (let j = 0; j < bands; j++) {
+			let sum = 0;
+			for (let k = 10 + j * 8; k < 18 + j * 8; k += 2)
+				sum += Math.hypot(bins[k], bins[k + 1]);
+			mean += data[t * bands + j] = Math.log1p(sum);
+		}
+		for (let j = 0; j < bands; j++) data[t * bands + j] -= mean / bands;
+	}
+	return data;
+}
+// Frame means already removed. Subtract per-band means in the dot product.
+function corr(
+	q: Float32Array,
+	g: Float32Array,
+	i: number,
+	k: number,
+	n: number,
+	step = 1,
+) {
+	let xy = 0,
+		xx = 0,
+		yy = 0;
+	const count = Math.ceil(n / step);
+	for (let j = 0; j < bands; j++) {
+		let a = 0,
+			b = 0;
+		for (let t = 0; t < n; t += step) {
+			const x = q[(i + t) * bands + j],
+				y = g[(k + t) * bands + j];
+			a += x;
+			b += y;
+			xx += x * x;
+			yy += y * y;
+			xy += x * y;
+		}
+		xx -= (a * a) / count;
+		yy -= (b * b) / count;
+		xy -= (a * b) / count;
+	}
+	return Math.min(xx, yy) < 0.015 * count ? 0 : xy / Math.sqrt(xx * yy + 1e-10);
+}
+export function find(q: Float32Array, g: Float32Array) {
+	const m = q.length / bands,
+		n = g.length / bands;
+	const peaks: number[] = [];
+	const minimum = Math.max(200, Math.ceil(m * 0.65));
+	function score(d: number, step: number) {
+		const i = Math.max(0, -d),
+			k = Math.max(d, 0);
+		return corr(q, g, i, k, Math.min(m - i, n - k), step);
+	}
+	let best = -1,
+		offset = 0;
+	for (let d = minimum - m; d <= n - minimum; d++) {
+		const v = score(d, Math.max(1, Math.floor(m / 50)));
+		peaks.push(v);
+		if (v > best) {
+			best = v;
+			offset = d;
+		}
+	}
+	const rival = peaks.reduce(
+		(a, v, j) => (Math.abs(j + minimum - m - offset) > 30 ? Math.max(a, v) : a),
+		0,
+	);
+	const scoreFull = n >= minimum ? score(offset, 1) : 0;
+	const i = Math.max(0, -offset),
+		k = Math.max(0, offset),
+		size = Math.floor(Math.min(m - i, n - k) / 3);
+	const residuals = [0, 1, 2].map((part) => {
+		let peak = 0,
+			shift = 0;
+		for (let d = -12; d <= 12; d++) {
+			const v = corr(
+				q,
+				g,
+				i + part * size + 12,
+				k + part * size + 12 + d,
+				size - 24,
+			);
+			if (v > peak) {
+				peak = v;
+				shift = d;
+			}
+		}
+		return peak > 0.37 ? shift : 99;
+	});
+	const residualUs = Math.max(...residuals.map(Math.abs)) * 10000;
+	const decision =
+		scoreFull < 0.5
+			? "insufficient"
+			: rival > best - 0.09 || residualUs > 30000
+				? "ambiguous"
+				: "candidate";
+	return {
+		decision,
+		offsetUs: offset * 10000,
+		score: scoreFull,
+		residualUs,
+		peaks,
+	};
+}

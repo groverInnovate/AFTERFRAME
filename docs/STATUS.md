@@ -4,3 +4,13 @@ Phase 0 • empty isolated writable volume, Git initialized, Apple Silicon Mac, 
 Phase 1 after e8b748e • node tests/design.mjs and npm run check passed. Chrome 360×740, output/playwright. Fixed missing UTF-8 after first capture. Both sketches keep 324×259 visible. Choose named buttons (Tab twice, Enter) for one-tap selection and clear source, retain drag (Tab, End) for continuous comparison. Both reachable below footage. Comprehension untested. Next test guard frames at clip boundaries.
 
 CI correction • first two remote runs failed at Biome because Git omitted empty src. Track the directory explicitly. Local passing checks alone were insufficient.
+
+Phase 2 after 0207595 • npm run check, node tests/trim.mjs, npm run bench:match and python fixtures/reference.py passed. Prebundle deps to prevent first import triggering Vite reload. Chrome Mac, generated 960×640 24 fps H.264/AAC 10 and 11.25 s. 8 s anchor starts at 1 s. One cold DSP run 12.5 ms excluding decode. Signed error 0 ms (P50/P95 0, n=1), residual 0. Dense NumPy also 2250 ms. Loudness tied, equal-start baseline −1250 ms. See peaks.svg.
+
+|Truth|candidate|ambiguous|insufficient|
+|---|---|---|---|
+|shift + noise|1|0|0|
+|reversed|0|0|1|
+|2% stretch|0|1|0|
+
+Guard test decoded 93 frames, red max 3, peak audio 0. 3.9 s selection muxed as 3.924 s with padding. Keep permission on selection only. No evidence of guard leakage here. Other codecs, real devices, generalization and exact presentation padding unresolved. Proceed only in lab. Next test offline file selection with zero requests.

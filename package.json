@@ -13,7 +13,9 @@
     "lint": "biome check src tests",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "fixtures:generate": "python3 fixtures/make.py",
+    "bench:match": "node tests/bench.mjs"
   },
   "keywords": [],
   "author": "",

@@ -11,3 +11,13 @@ jobs:
         with:
           node-version: 22.22.3
       - run: npm install -g npm@10.9.8 && npm ci && npm run check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt && npm run fixtures:generate
+      - run: |
+          npm run dev &
+          curl --retry 15 --retry-connrefused http://localhost:5173
+          node tests/design.mjs
+          node tests/trim.mjs
+          npm run bench:match
