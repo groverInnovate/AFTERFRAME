@@ -1,0 +1,114 @@
+.coverage {
+	container-type: inline-size;
+	margin: 12px 0;
+	font-size: 0.81rem;
+	color: inherit;
+}
+.coverage .coverageChoice {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	color: inherit;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	padding: 0;
+	margin: 0;
+}
+.coverage .coverageChoice[aria-pressed="true"] {
+	border-color: currentColor;
+}
+.coverage .coverageChoice:hover {
+	background: #8882;
+}
+.coverageRow {
+	display: grid;
+	grid-template-columns: 5em minmax(24px, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	padding: 6px;
+	font-size: 0.8rem;
+	text-align: left;
+}
+.coverageRow span {
+	font:
+		0.72rem "IBM Plex Mono",
+		monospace;
+	color: inherit;
+	letter-spacing: 0;
+	text-transform: none;
+}
+.coverageRail {
+	position: relative;
+	height: 8px;
+	background: #8886;
+	border-radius: 4px;
+}
+.coverageRail div {
+	position: absolute;
+	top: 0;
+	height: 100%;
+	background: currentColor;
+	border-radius: 4px;
+}
+section .coverageRow[data-active] .coverageRail div {
+	background: #ffa276;
+}
+.coverageRail::after {
+	content: "";
+	position: absolute;
+	left: var(--cursor, -10000px);
+	height: 16px;
+	top: -4px;
+	width: 2px;
+	background: white;
+	box-shadow: 0 0 0 1px #222;
+}
+@container (max-width: 17rem) {
+	.coverageRow {
+		grid-template-columns: auto 1fr;
+	}
+	.coverageRail {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+}
+
+@container (max-width: 12rem) {
+	.coverageRow {
+		grid-template-columns: 1fr;
+	}
+	.coverageRow span {
+		grid-row: 2;
+	}
+	.coverageRail {
+		grid-row: 3;
+	}
+}
+section:has(.coverage) {
+	container-type: inline-size;
+}
+@container (max-width: 13rem) {
+	.row:has(#play) {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+	.row:has(#play) output {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 480px) {
+	header:has(~ main .coverage) {
+		height: auto;
+		min-height: 72px;
+		flex-wrap: wrap;
+		padding: 8px 0;
+	}
+	header:has(~ main .coverage) a {
+		font-size: min(1rem, 5.2vw);
+		white-space: nowrap;
+	}
+	header:has(~ main .coverage) span {
+		font-size: min(0.7rem, 3vw);
+	}
+}

@@ -1,4 +1,5 @@
 import "./style.css";
+import { covers, type Span, timeline } from "./coverage";
 import DSP from "./dsp?worker&inline";
 import { CanvasSink, cut, open, read } from "./media";
 
@@ -213,15 +214,32 @@ function edit(
 		const query = await processSound<Float32Array>(
 			pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
 		);
-		scan(query, length, (guest, shift) =>
-			player({ file, start: start + shift, length: guest.length }, guest),
-		);
+		scan(query, length, (_clip, _shift, _next, matches) => {
+			const view = (index: number, t = matches[index].shift) => {
+				const chosen = matches[index];
+				player(
+					{ file, start, length },
+					chosen,
+					false,
+					matches,
+					index,
+					(i, at) => view(i, at),
+					t,
+				);
+			};
+			view(0);
+		});
 	});
 }
 function scan(
 	query: Float32Array,
 	length: number,
-	done: (guest: Clip, shift: number, next?: () => void) => void,
+	done: (
+		guest: Clip,
+		shift: number,
+		next: (() => void) | undefined,
+		matches: (Clip & Span)[],
+	) => void,
 ) {
 	show(
 		`<aside><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list></div></aside>`,
@@ -285,54 +303,125 @@ function scan(
 		$("#progress").replaceChildren();
 		if (cancel || !input.isConnected) return;
 		hits.sort((a, b) => b.hit.score - a.hit.score);
+		const matches = hits.map(({ file, hit, duration }) => {
+			const offset = hit.offsetUs / 1e6,
+				shift = Math.max(0, -offset),
+				start = Math.max(0, offset);
+			return {
+				file,
+				start,
+				shift,
+				length: Math.min(length - shift, duration - start),
+			};
+		});
 		function offer(i: number) {
-			const best = hits[i];
-			if (best) {
-				const start = best.hit.offsetUs / 1e6,
-					shift = Math.max(0, -start);
+			const best = matches[i];
+			if (best)
 				done(
-					{
-						file: best.file,
-						start: Math.max(0, start),
-						length: Math.min(
-							length - shift,
-							best.duration - Math.max(0, start),
-						),
-					},
-					shift,
-					hits.length > 1 ? () => offer((i + 1) % hits.length) : undefined,
+					best,
+					best.shift,
+					matches.length > 1
+						? () => offer((i + 1) % matches.length)
+						: undefined,
+					matches,
 				);
-			}
 		}
 		offer(0);
 	});
 }
-function player(a: Clip, b: Clip, sample = false) {
-	const label = sample ? "Stage" : "Angle 2";
+function player(
+	a: Clip,
+	b: Clip,
+	sample = false,
+	spans: Span[] = [{ shift: 0, length: b.length }],
+	index = 0,
+	select?: (i: number, t: number) => void,
+	initial = sample ? 4 : spans[index].shift,
+	camera = index + 2,
+) {
+	const span = spans[index];
+	const relative = (t: number) =>
+		b.start + Math.max(0, Math.min(b.length, t - span.shift));
+	const label = sample ? "Stage" : `Angle ${camera}`;
 	show(
-		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>Drag across the picture or choose a camera. Check the event and the view yourself.</p><div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
+		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output aria-live=off></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>Drag across the picture or choose a camera. Check the event and the view yourself.</p><div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
 	v.preload = w.preload = "auto";
-	const initial = sample ? 4 : 0;
+	const cursor = timeline(
+		$("section"),
+		a.length,
+		spans,
+		index,
+		select
+			? (i) => {
+					const t = Number(range.value);
+					if (i !== index) {
+						select(i, covers(spans[i], t) ? t : spans[i].shift);
+						document
+							.querySelector<HTMLButtonElement>(
+								".coverageChoice[aria-pressed=true]",
+							)
+							?.focus();
+					} else seek(span.shift);
+				}
+			: undefined,
+		sample,
+		camera - index,
+	);
+	let active = false;
+	function availability(t: number) {
+		const next = covers(span, t) && !w.error;
+		if (active !== next) {
+			active = next;
+			if (!active) {
+				w.pause();
+				v.muted = false;
+				w.muted = true;
+				$("#sound").textContent = "Sound 1";
+				reveal(0);
+			} else {
+				w.currentTime = relative(t);
+				if (!v.paused)
+					void w.play().catch(() => {
+						if (w.isConnected && active) {
+							pause();
+							note("Press Play to resume both views.");
+						}
+					});
+			}
+		}
+		const disabled = !active || w.readyState < 2 || w.seeking || w.ended;
+		field("two").disabled = field("sound").disabled = disabled;
+	}
+	function renderTime(t: number) {
+		cursor(t);
+		range.value = String(t);
+		range.setAttribute("aria-valuetext", time(t));
+		$("output").textContent = time(t);
+	}
 	v.src = `${sample ? "/house.mp4" : url(a.file)}#t=${a.start + initial}`;
-	w.src = `${sample ? "/stage.mp4" : url(b.file)}#t=${b.start + initial}`;
+	w.src = `${sample ? "/stage.mp4" : url(b.file)}#t=${relative(initial)}`;
 	v.onloadedmetadata = () => {
 		v.currentTime = a.start + Number(range.value);
 	};
 	w.onloadedmetadata = () => {
-		w.currentTime = b.start + Number(range.value);
+		w.currentTime = relative(Number(range.value));
 	};
 	function seek(t: number) {
 		v.currentTime = a.start + t;
-		if (!w.error) w.currentTime = b.start + t;
-		range.value = String(t);
-		$("output").textContent = time(t);
+		if (!w.error) w.currentTime = relative(t);
+		availability(t);
+		renderTime(t);
 	}
 	seek(initial);
 	function reveal(n: number) {
-		if (n > 0 && (w.error || w.readyState < 2)) {
+		if (n > 0 && !active) {
+			note("Only the original covers this time.");
+			return;
+		}
+		if (n > 0 && (w.error || w.readyState < 2 || w.seeking)) {
 			note("Waiting for the second view. Try again when ready.");
 			return;
 		}
@@ -343,11 +432,12 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	reveal(0);
 	field("two").disabled = true;
-	w.onloadeddata = () => {
-		if (w.isConnected) field("two").disabled = false;
+	w.onseeked = w.onloadeddata = () => {
+		if (w.isConnected) availability(+range.value);
 	};
 	w.onerror = () => {
 		if (!w.isConnected) return;
+		active = false;
 		pause();
 		w.muted = true;
 		v.muted = false;
@@ -385,7 +475,7 @@ function player(a: Clip, b: Clip, sample = false) {
 	}
 	click("#play", async () => {
 		if (!v.paused) return pause();
-		const originalOnly = Boolean(w.error);
+		const originalOnly = !active || Boolean(w.error);
 		note();
 		try {
 			if (originalOnly) await v.play();
@@ -401,34 +491,41 @@ function player(a: Clip, b: Clip, sample = false) {
 	click("#sound", () => {
 		v.muted = !v.muted;
 		w.muted = !v.muted;
-		$("#sound").textContent = v.muted ? "Sound 2" : "Sound 1";
+		$("#sound").textContent = v.muted ? `Sound ${camera}` : "Sound 1";
 	});
 	function tick() {
 		if (!v.isConnected) return;
-		if (v.ended || (!w.error && w.ended)) {
+		if (v.ended) {
 			pause();
 			seek(0);
 		}
 		if (!v.paused) {
-			const t = v.currentTime - a.start;
+			const t = Math.max(0, v.currentTime - a.start);
+			availability(t);
 			if (t >= a.length - 0.02) {
 				pause();
 				seek(0);
-			} else if (v.readyState < 2 || (!w.error && w.readyState < 2)) {
+			} else if (
+				v.readyState < 2 ||
+				(active &&
+					w.readyState < 2 &&
+					$("#one").getAttribute("aria-pressed") !== "true")
+			) {
 				pause();
 				note("Buffering. Press Play to resume.");
 			} else {
 				if (
-					!w.error &&
-					Math.abs(w.currentTime - b.start - t) > 0.055 &&
+					active &&
+					!w.ended &&
+					Math.abs(w.currentTime - relative(t)) > 0.055 &&
 					!w.seeking &&
 					!v.seeking
 				) {
-					if (v.muted) v.currentTime = a.start + w.currentTime - b.start;
-					else w.currentTime = b.start + t;
+					if (v.muted)
+						v.currentTime = a.start + span.shift + w.currentTime - b.start;
+					else w.currentTime = relative(t);
 				}
-				range.value = String(t);
-				$("output").textContent = time(t);
+				renderTime(t);
 			}
 		}
 		requestAnimationFrame(tick);
@@ -667,6 +764,16 @@ function waiting(room: Room, file?: Blob) {
 				if (state !== previous) {
 					previous = state;
 					box.replaceChildren();
+					if (file && clips.length)
+						timeline(
+							box,
+							room.length,
+							clips.map((c) => ({
+								shift: c.shift / 1e6,
+								length: c.length / 1e6,
+							})),
+							-1,
+						);
 					if (!file) {
 						box.innerHTML =
 							"<label class=pick>Reselect original<input id=reopen type=file></label>";
@@ -679,7 +786,7 @@ function waiting(room: Room, file?: Blob) {
 						for (const [i, c] of clips.entries()) {
 							const button = document.createElement("button");
 							button.id = i ? `view${i}` : "view";
-							button.textContent = `View angle ${i + 1}`;
+							button.textContent = `View angle ${i + 2}`;
 							box.append(button);
 							const original = file;
 							click(`#${button.id}`, async () => {
@@ -694,8 +801,14 @@ function waiting(room: Room, file?: Blob) {
 								watch = c.id;
 								const length = c.length / 1e6;
 								player(
-									{ file: original, start: start + c.shift / 1e6, length },
+									{ file: original, start, length: room.length },
 									{ file: blob, start: 0, length },
+									false,
+									[{ length, shift: c.shift / 1e6 }],
+									0,
+									undefined,
+									c.shift / 1e6,
+									i + 2,
 								);
 								$("aside").insertAdjacentHTML(
 									"beforeend",

@@ -30,7 +30,7 @@
     "smoke:dev": "node infra/smoke.mjs",
     "test:infra": "npm run infra:synth && node tests/infra.mjs",
     "test:internet": "node tests/performance.mjs",
-    "test:mobile": "python3 fixtures/mobile.py && node tests/mobile.mjs"
+    "test:mobile": "python3 fixtures/mobile.py && node tests/mobile.mjs && node tests/coverage.mjs"
   },
   "keywords": [],
   "author": "",
