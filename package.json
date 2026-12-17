@@ -19,7 +19,8 @@
     "test:integration": "tsx --test tests/service.test.ts",
     "test:e2e": "node tests/local.mjs && node tests/share.mjs",
     "test:privacy": "node tests/trim.mjs && node tests/share.mjs",
-    "infra:synth": "node infra/synth.mjs"
+    "infra:synth": "node infra/synth.mjs",
+    "test:expiry": "tsx tests/expiry.ts"
   },
   "keywords": [],
   "author": "",

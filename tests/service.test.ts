@@ -94,7 +94,22 @@ test("scope, binding, withdrawal, closure and expiry", async (t) => {
 	assert.equal((await call("withdraw", receipt)).status, 200);
 	assert.equal((await call("play", owner, { clip: clips[0].id })).status, 403);
 	assert.equal((await call("complete", receipt)).status, 403);
+	const damaged = Buffer.from("broken mp4");
+	const bad = {
+		...c,
+		receipt: key(),
+		grant: key(),
+		bytes: damaged.length,
+		sha: createHash("sha256").update(damaged).digest("hex"),
+	};
+	assert.equal((await call("approve", invite, bad)).status, 200);
+	assert.equal((await call("stage", bad.grant, damaged)).status, 200);
+	assert.equal((await call("complete", bad.receipt)).status, 400);
+	assert.deepEqual((await (await call("results", owner)).json()).clips, []);
+	const pending = { ...c, receipt: key(), grant: key() };
+	assert.equal((await call("approve", invite, pending)).status, 200);
 	assert.equal((await call("close", owner)).status, 200);
+	assert.equal((await call("stage", pending.grant, bytes)).status, 403);
 	assert.equal((await call("query", invite)).status, 403);
 	assert.equal((await call("delete", owner)).status, 200);
 	assert.equal((await call("results", owner)).status, 403);

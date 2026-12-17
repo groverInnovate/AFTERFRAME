@@ -35,3 +35,5 @@ After generating fixtures, run `npm run build && npm run demo` and open http://l
 With dev on 5173 run `npm run test:integration`, `npm run test:privacy` and `npm run test:e2e`. With preview on 4173 run `AF_URL=http://localhost:4173 npm run test:e2e`, `node tests/timing.mjs`, and `node tests/record.mjs` for a silent viewport recording in build/walkthrough.webm. For optional compatibility probes install Playwright browsers with `npx playwright install chromium firefox webkit` then run `node tests/matrix.mjs`. New captures go to test-results. Reviewed snapshots are in output/playwright.
 
 [Cloud boundaries](docs/cloud.md) · [Outstanding release gates](docs/release.md)
+
+After building, run `npm run test:expiry` for an isolated two-profile test with a simulated server clock.

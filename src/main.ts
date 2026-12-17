@@ -707,6 +707,17 @@ function consent(
 			await api(`${id}/complete`, receipt);
 			receiptPage(id, receipt);
 		} catch (e) {
+			if (String(e).includes("expired or unavailable")) {
+				if (
+					JSON.parse(sessionStorage.getItem("receipt") ?? "null")?.receipt ===
+					receipt
+				)
+					sessionStorage.removeItem("receipt");
+				show(
+					'<aside><h1>Link expired or unavailable</h1><p>Ask the host for a fresh invitation.</p><a href="/">Return home</a></aside>',
+				);
+				return;
+			}
 			btn.disabled = false;
 			btn.textContent = "Retry approved transfer";
 			note(e);
