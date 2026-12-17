@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Recovery studies</title>
+<style>
+body{background:#101113;color:#f6f3ea;margin:24px auto;width:min(90%,500px);font:18px system-ui}
+article{position:relative;background:radial-gradient(circle,#ffda90,#be5334 60%,#361828);aspect-ratio:1.25;overflow:hidden;border-radius:12px}
+b{position:absolute;inset:23% 0;text-align:center;font-size:90px;color:#381325}
+i{position:absolute;background:#161317;width:74%;height:140%;border-radius:50%;top:8%;transition:left .18s;left:12%}
+button,input{width:100%;min-height:48px;accent-color:#ffb561}button{border:none;border-radius:8px;font:inherit;background:#ffb561}section{display:flex;gap:8px}p{color:#b7b8bd}
+</style>
+<p>AFTERFRAME　/　Sample sketch</p>
+<article><b>♟</b><i></i></article>
+<p>00:04.00　 ·　 One soundtrack</p>
+<label>Reveal the stage<input type=range value=0></label>
+<section><button>Original</button><button>Stage</button></section>
+<script>
+const wipe=!location.search
+document.querySelector(wipe?'section':'label').remove()
+const move=n=>document.querySelector('i').style.left=12+n+'%'
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>move(i*100))
+if(wipe) document.querySelector('input').oninput=e=>move(+e.target.value)
+</script></html>
