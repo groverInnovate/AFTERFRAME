@@ -26,7 +26,7 @@ try {
 		p.setDefaultTimeout(16000);
 		await p.goto("http://127.0.0.1:4179/", { waitUntil: "domcontentloaded" });
 		await p.waitForSelector("#demo");
-		assert.match(await p.innerText("main"), /6-second concert demo/);
+		assert.match(await p.innerText("main"), /6-second concert demo/i);
 		await p.waitForFunction(() =>
 			[...document.querySelectorAll("video")].every(
 				(v) => v.readyState >= 2 && !v.seeking,

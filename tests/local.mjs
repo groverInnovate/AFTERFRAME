@@ -26,7 +26,7 @@ try {
 		};
 		await snap("start");
 		assert.ok(
-			await p.locator(".sample .row small").evaluate((label) => {
+			await p.locator("#original").evaluate((label) => {
 				const range = document.createRange();
 				range.selectNodeContents(label);
 				return range.getClientRects().length === 1;
@@ -43,14 +43,15 @@ try {
 			await split.getAttribute("aria-valuetext"),
 			"0% original, 100% stage",
 		);
-		await p.locator("#scrub").press("Home");
+		await p.click("#resetFrame");
+		await p.locator("#position").press("Home");
 		await p.waitForFunction(() => {
 			const [house, stage] = document.querySelectorAll("video");
 			return (
 				house.readyState >= 2 &&
 				stage.readyState >= 2 &&
-				Math.abs(house.currentTime) < 0.02 &&
-				Math.abs(stage.currentTime - 1.25) < 0.02
+				Math.abs(house.currentTime - 1) < 0.02 &&
+				Math.abs(stage.currentTime - 2.25) < 0.02
 			);
 		});
 		await snap("compare");
