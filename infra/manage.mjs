@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { checkServices } from "./preflight.mjs";
 import { ensureBudget } from "./budget.mjs";
+import { checkServices } from "./preflight.mjs";
 
 const cli = existsSync("build/tools/aws") ? "build/tools/aws" : "aws";
 const profile = "afterframe-dev",
@@ -228,6 +228,7 @@ function run() {
 		"frame-192.png",
 		"frame-512.png",
 		"manifest.webmanifest",
+		"how-it-works.html",
 		"index.html",
 	]) {
 		aws(

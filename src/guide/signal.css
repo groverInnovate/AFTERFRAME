@@ -1,0 +1,71 @@
+.plot {
+	position: relative;
+	display: grid;
+	gap: 10px;
+}
+.console canvas {
+	width: 100%;
+	height: clamp(58px, 9vh, 110px);
+	display: block;
+}
+.console #heat {
+	image-rendering: pixelated;
+	height: clamp(88px, 13vh, 135px);
+}
+.console #slice {
+	height: 48px;
+}
+.cursor {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-left: 1px solid var(--text);
+	pointer-events: none;
+	box-shadow: 0 0 8px 1px #ffdead66;
+}
+.counts div {
+	display: flex;
+	justify-content: space-between;
+	gap: 5px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--line);
+	font-size: 0.95rem;
+}
+.counts strong {
+	font: 400 0.9rem var(--mono);
+	color: var(--a);
+}
+#score {
+	font: 400 clamp(2.6rem, 5vw, 5rem) / 1 var(--mono);
+	letter-spacing: -0.06em;
+	color: var(--b);
+}
+.meter {
+	height: 4px;
+	background: #514d46;
+}
+.meter div {
+	height: 100%;
+	background: var(--b);
+}
+#listen {
+	font-size: 0.88rem;
+	min-height: 40px;
+}
+@media (max-width: 500px) {
+	.plot .mono,
+	.console small {
+		font-size: 0.7rem;
+	}
+	.console,
+	.notes {
+		padding: 18px;
+		gap: 12px;
+	}
+	.options button {
+		flex: 1;
+	}
+	.console .split {
+		gap: 6px;
+	}
+}

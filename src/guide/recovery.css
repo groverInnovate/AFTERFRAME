@@ -1,0 +1,109 @@
+.transfers {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	position: relative;
+	isolation: isolate;
+	margin: 16px 0;
+}
+.transfers div {
+	width: 29%;
+	font-size: 0.9rem;
+	color: var(--tint);
+}
+.transfers div:not(:first-child) {
+	opacity: 0.57;
+}
+.transfers.sent div {
+	opacity: 1;
+}
+.transfers svg {
+	display: block;
+	width: 72px;
+	height: 72px;
+	margin: 0 auto 10px;
+	padding: 12px;
+	stroke: var(--a);
+	stroke-width: 1.8;
+	stroke-linejoin: round;
+	fill: none;
+	background: #34251e;
+	border: 1px solid #925f43;
+	border-radius: 20px;
+}
+.transfers.sent svg {
+	stroke: var(--b);
+	background: #203c34;
+	border-color: #539e8e;
+}
+.transfers:before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	left: 12%;
+	right: 12%;
+	top: 35px;
+	height: 2px;
+	background: var(--line);
+}
+.sent:before {
+	background: repeating-linear-gradient(
+		90deg,
+		#366f65 0 32px,
+		#91ffed 32px 42px
+	);
+	animation: send 1s linear infinite;
+}
+@keyframes send {
+	to {
+		background-position: 42px 0;
+	}
+}
+.rights {
+	text-align: center;
+}
+.tracks {
+	display: grid;
+	grid-template-columns: 3ch 1fr;
+	align-items: center;
+	gap: 14px;
+	font: 400 0.8rem var(--mono);
+}
+.tracks svg {
+	width: 100%;
+	display: block;
+}
+.ticks,
+#film {
+	display: flex;
+	gap: 3px;
+	min-height: 44px;
+}
+.ticks b {
+	flex: 1;
+	background: #a55832;
+	border: 1px solid var(--a);
+	border-radius: 4px;
+}
+.ticks.alt b {
+	background: #275c52;
+	border-color: var(--b);
+}
+.ticks .loss,
+.ticks.alt .loss {
+	background: repeating-linear-gradient(-45deg, #484036 0 2px, #292420 2px 6px);
+	border-color: #776756;
+}
+#film span {
+	display: grid;
+	place-items: center;
+	background: var(--a);
+	border-radius: 5px;
+	color: #131313;
+	font:
+		600 1.1rem "Outfit Variable",
+		sans-serif;
+}
+#film .cam1 {
+	background: var(--b);
+}

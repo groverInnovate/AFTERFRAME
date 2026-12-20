@@ -1,3 +1,4 @@
+import { checkDevice } from "./device";
 import { canScan, showInvite } from "./invitation";
 import "./style.css";
 import "./journey.css";
@@ -97,7 +98,6 @@ function home() {
 		device.disabled = true;
 		device.textContent = "Testing MP4…";
 		try {
-			const { checkDevice } = await import("./device");
 			await checkDevice();
 			if (device.isConnected)
 				note(

@@ -1,0 +1,249 @@
+body[data-chapter="aws"] #stage {
+	padding: 15px 0;
+}
+body[data-chapter="aws"] article {
+	gap: 14px;
+}
+body[data-chapter="aws"] h1 {
+	font-size: clamp(2.65rem, 4.2vw, 4.4rem);
+}
+body[data-chapter="aws"] .intro p {
+	margin-top: 6px;
+	font-size: 1rem;
+}
+.mapBox {
+	width: min(100%, 1150px);
+}
+.network {
+	position: relative;
+	width: 100%;
+	max-height: clamp(326px, 46vh, 508px);
+	isolation: isolate;
+	border: 1px solid var(--line);
+	border-radius: 16px 16px 0 0;
+}
+.wires {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.wires g {
+	fill: none;
+	stroke: #827c70;
+	stroke-width: 1.65;
+}
+.wires .control {
+	stroke: var(--a);
+}
+.wires .media {
+	stroke: var(--b);
+}
+.runner {
+	display: none;
+	stroke: #fff8cf;
+	stroke-width: 3.5;
+	stroke-linecap: round;
+	stroke-dasharray: 2 67;
+	animation: travel 1.38s linear infinite;
+}
+.control .runner,
+.media .runner {
+	display: block;
+}
+@keyframes travel {
+	to {
+		stroke-dashoffset: -69;
+	}
+}
+.still .runner {
+	display: none;
+}
+.service {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	width: 15.74%;
+	height: 17.76%;
+	border-radius: 11px;
+	text-align: left;
+	justify-content: flex-start;
+	padding: 4px 10px;
+	gap: 9px;
+	background: #1d1d1b;
+	border: 1px solid #635e53;
+	font-size: clamp(0.79rem, 1.2vw, 1rem);
+	font-weight: 500;
+}
+.service svg {
+	width: clamp(18px, 2.6vw, 31px);
+	flex-shrink: 0;
+	stroke: var(--a);
+	stroke-width: 1.65;
+	stroke-linejoin: round;
+	fill: none;
+}
+.service.s4 svg,
+.service.s2 svg {
+	stroke: #c5acff;
+}
+.service.s6 svg,
+.service.s5 svg {
+	stroke: var(--b);
+}
+.service.s1 svg {
+	stroke: #fff;
+	fill: white;
+}
+.service.s9 svg {
+	stroke: #ff9cbb;
+}
+.service small {
+	display: block;
+	font:
+		400 0.85em / 1.2 "Outfit Variable",
+		sans-serif;
+	color: #c0b9ae;
+	letter-spacing: 0;
+	margin-top: 4px;
+}
+.service.lit {
+	border-color: var(--a);
+	background: #32261f;
+	box-shadow: 0 0 24px #ff945419;
+}
+.service.lit.s6 {
+	border-color: var(--b);
+	background: #18302b;
+}
+.service[aria-pressed="true"] {
+	box-shadow: 0 0 0 2px var(--a);
+}
+.legend,
+.region {
+	position: absolute;
+	font-size: 0.74rem;
+}
+.region {
+	top: 3.5%;
+	left: 42%;
+	color: var(--a);
+}
+.legend {
+	left: 3%;
+	bottom: 6%;
+	text-align: left;
+	line-height: 2;
+	color: var(--tint);
+}
+.legend div:before {
+	content: "";
+	display: inline-block;
+	width: 24px;
+	border-top: 2px solid var(--a);
+	margin: 0 8px 4px 0;
+}
+.legend div + div:before {
+	border-color: var(--b);
+}
+.routes,
+.ops {
+	justify-content: center;
+}
+.routes {
+	margin-bottom: 12px;
+}
+.routes button,
+.ops button {
+	min-height: 38px;
+}
+.routes .playTrace {
+	color: var(--b);
+	border-color: #548175;
+	min-width: 105px;
+}
+.description {
+	display: grid;
+	grid-template-columns: 20% 1fr;
+	align-items: center;
+	gap: 16px;
+	text-align: left;
+	min-height: 88px;
+	background: var(--dim);
+	border: 1px solid var(--line);
+	border-top: none;
+	border-radius: 0 0 16px 16px;
+	padding: 12px 25px;
+}
+.description h2 {
+	font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+	color: var(--a);
+}
+.description p {
+	font-size: 0.99rem;
+}
+.ops {
+	margin-top: 12px;
+}
+.ops button {
+	border-color: var(--line);
+}
+@media (max-width: 1000px) {
+	.service {
+		padding: 4px 6px;
+		gap: 6px;
+	}
+	.routes button,
+	.ops button {
+		padding: 7px 10px;
+		font-size: 0.84rem;
+	}
+}
+@media (max-width: 800px) {
+	.network {
+		max-height: none;
+		width: min(100%, 430px);
+		margin: auto;
+	}
+	.service {
+		width: 43.3333%;
+		height: 10.795%;
+		font-size: clamp(0.76rem, 3.6vw, 0.97rem);
+	}
+	.service svg {
+		width: 20px;
+	}
+	.region {
+		left: 5%;
+		top: 33.75%;
+		font-size: 0.67rem;
+	}
+	.legend {
+		left: 53%;
+		bottom: 5.5%;
+		font-size: 0.62rem;
+	}
+	.legend div:before {
+		width: 14px;
+	}
+	.description {
+		display: block;
+		padding: 14px;
+		position: sticky;
+		bottom: 66px;
+		z-index: 2;
+		box-shadow: 0 -8px 20px #0003;
+	}
+	.description p {
+		font-size: 0.89rem;
+	}
+	.description h2 {
+		margin-bottom: 5px;
+	}
+	.mapBox {
+		max-width: 430px;
+	}
+	.routes button,
+	.ops button {
+		flex: auto;
+	}
+}

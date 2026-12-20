@@ -19,7 +19,10 @@ export default {
 			"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 		},
 	},
-	build: { copyPublicDir: false },
+	build: {
+		copyPublicDir: false,
+		rollupOptions: { input: ["index.html", "how-it-works.html"] },
+	},
 	plugins: [
 		{
 			name: "app-icons",

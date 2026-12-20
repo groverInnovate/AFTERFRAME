@@ -8,6 +8,12 @@ Verification on 20 December 2026 included 18 passing unit tests, type checking, 
 
 A WebKit AAC priming packet initially started at −65.3 ms. Dropping whole padding packets before the selected sound brought the start to −44 ms and passed the unchanged 60 ms validator. The eight-second test ended at 8.02 s. Physical iPhone and Android export, independent event benchmarks, production privacy review and distributed quotas remain open.
 
+## Technical walkthrough
+
+The current [guide](walkthrough.md) is a separate Vite entry and opens in a fresh tab. The original sample-led technical modal remains retired. This version includes an animated SVG wedding scene, 56-band signal inspection, live offset search and rejection examples, an interactive map of the deployed Mumbai architecture, a permission simulator, a live shot planner and an illustrative comparison of video time. Request creation and guest approval stay in the workspace.
+
+The guide passed Chromium and WebKit checks across six sizes from 320 to 1440 pixels. The matcher test verifies the measured 1.25 s offset and ambiguous and insufficient decisions. The local device check generates, trims and decodes a short MP4 without asking for camera access. A regression check caught a delayed mono font request after going offline. The intake page now uses the font immediately and bundles the device check upfront.
+
 ## Earlier milestones
 
 Phase 0 • empty isolated writable volume, Git initialized, Apple Silicon Mac, Chrome, no connected mobile device, AWS CLI absent. npm ci and npm run check are local gates. No billing. Next test keyboard reveal on 360px.

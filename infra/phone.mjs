@@ -21,6 +21,7 @@ if (
 		(f) =>
 			![
 				"assets",
+				"how-it-works.html",
 				"manifest.webmanifest",
 				"frame-180.png",
 				"frame-192.png",
@@ -38,7 +39,11 @@ if (existsSync(stage + "/public/assets"))
 	}
 for (const file of readdirSync(web)) {
 	if (file === "index.html") continue;
-	if (!/^(assets|manifest\.webmanifest|frame-\d+\.png)$/.test(file))
+	if (
+		!/^(how-it-works\.html|assets|manifest\.webmanifest|frame-\d+\.png)$/.test(
+			file,
+		)
+	)
 		throw Error("Unexpected file " + file);
 	cpSync(web + "/" + file, stage + "/public/" + file, { recursive: true });
 }

@@ -11,6 +11,10 @@ Find a second view of the same moment by matching sound across videos. You can s
 4. To enable Studio, the guest must allow editing before sharing. Saving alone permits no editing. Only the approved excerpt goes to private S3 in Mumbai. The host never receives the guest gallery.
 5. The first edit-approved arrival opens Studio automatically. Compare **Original** and **Suggested cut**, change shots or sound, update the preview and save an MP4. Save before going back to include more arrivals. A guest can withdraw from the receipt tab. The host can close uploads and delete the request. Downloads cannot be recalled.
 
+## Technical walkthrough
+
+Open [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) for the seven interactive chapters. The [presentation notes](docs/walkthrough.md) include a 90-second route and the distinction between measured signals and simulated examples. The workspace header opens the guide in a separate tab. **Check this device** runs a local H.264 and AAC round trip with generated data.
+
 ## Local development
 
 On Node 22.22.3, npm 10.9.8 and Python 3.12 with Google Chrome installed:
