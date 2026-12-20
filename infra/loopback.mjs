@@ -1,7 +1,7 @@
-import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { join, extname } from "node:path";
+import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const host = "127.0.0.1:4179";
@@ -32,10 +32,16 @@ export function lab({ id, token }, forward = fetch) {
 		};
 		const h = req.headers,
 			path = req.url;
+		const landing =
+			req.method === "GET" &&
+			path === "/" &&
+			h["sec-fetch-mode"] === "navigate" &&
+			h["sec-fetch-dest"] === "document";
+		if (h.host !== host) return end(403);
 		if (
-			h.host !== host ||
-			(h.origin && h.origin !== origin) ||
-			![undefined, "none", "same-origin"].includes(h["sec-fetch-site"])
+			!landing &&
+			((h.origin && h.origin !== origin) ||
+				![undefined, "none", "same-origin"].includes(h["sec-fetch-site"]))
 		)
 			return end(403);
 		if (req.method === "GET") {

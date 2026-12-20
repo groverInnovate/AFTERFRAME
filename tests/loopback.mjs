@@ -45,6 +45,26 @@ try {
 				...headers,
 			},
 		});
+	const { request } = await import("node:http");
+	const landing = await new Promise((resolve, reject) => {
+		request(
+			origin,
+			{
+				headers: {
+					"sec-fetch-site": "cross-site",
+					"sec-fetch-mode": "navigate",
+					"sec-fetch-dest": "document",
+				},
+			},
+			(res) => {
+				res.resume();
+				resolve(res.statusCode);
+			},
+		)
+			.on("error", reject)
+			.end();
+	});
+	assert.ok([200, 404].includes(landing));
 	assert.equal((await post({})).status, 403);
 	assert.equal((await post({ origin: "https://example.org" })).status, 403);
 	assert.equal((await fetch(origin + "/loopback.json")).status, 404);
