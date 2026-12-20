@@ -66,6 +66,23 @@ try {
 		if (width === 1440) await p.click("#explain");
 		await p.click("#sync");
 		await p.waitForSelector(".linked:visible");
+		await p.waitForFunction(
+			() => document.querySelector("#linkedPlay").textContent === "Pause both",
+		);
+		await p.click("#linkedPlay");
+		await p.waitForFunction(() =>
+			[...document.querySelectorAll("video")].every((v) => v.paused),
+		);
+		await p.click("#linkedSound");
+		assert.ok(
+			await p.evaluate(() =>
+				[...document.querySelectorAll("video")].every((v) => v.muted),
+			),
+		);
+		await p.click("#linkedPlay");
+		await p.waitForFunction(() =>
+			[...document.querySelectorAll("video")].every((v) => !v.paused),
+		);
 		await p.click("#report summary");
 		assert.match(await p.innerText("#report"), /1\.250 s/);
 		await p.screenshot({ path: `test-results/sync-${width}.jpg` });

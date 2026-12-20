@@ -865,14 +865,86 @@ body:has(.cinema) footer:not(:empty) {
 .cinema figure #original[aria-pressed="true"]:before {
 	background: #2a211c;
 }
-@media (max-width: 900px) {
+@media (max-width: 880px) {
 	.cue .more {
 		display: flex;
 		color: var(--rust);
 	}
 }
-@media (min-width: 901px) {
+@media (min-width: 881px) {
 	.cue .more {
 		display: none;
+	}
+}
+.endcap {
+	gap: 24px;
+}
+.endcap #device {
+	margin: 0 0 0 auto;
+	color: #5b5049;
+}
+@media (max-width: 640px) {
+	.endcap {
+		gap: 8px;
+	}
+	.endcap #device {
+		margin: 0;
+	}
+	.night {
+		padding-block: 36px;
+	}
+	.chapter h2 {
+		margin: 12px 0 14px;
+		font-size: clamp(2.5rem, 10.7vw, 3.3rem);
+	}
+	.chapter h2 br {
+		display: none;
+	}
+	.chapter h2 i:before {
+		content: " ";
+	}
+	.chapter p {
+		font-size: 0.99rem;
+		margin-bottom: 10px;
+	}
+	.print canvas {
+		height: 54px;
+	}
+	.signalDesk {
+		padding-top: 12px;
+	}
+}
+@media (max-width: 355px) {
+	body:has(.cinema) header a {
+		gap: 4px;
+		letter-spacing: 0.02em;
+		font-size: 0.7rem;
+	}
+	body:has(.cinema) header svg {
+		width: 21px;
+	}
+	.cinema nav {
+		gap: 10px;
+	}
+}
+.linkedTools:not([hidden]) {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	border-bottom: 1px solid #ffffff33;
+}
+.linkedTools button {
+	font-size: 0.87rem;
+	color: #ffab84;
+}
+@media (max-width: 450px) {
+	.linkedTools button {
+		font-size: 0.76rem;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.cinema .reveal {
+		transition: none;
 	}
 }

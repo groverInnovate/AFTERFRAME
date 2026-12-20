@@ -31,11 +31,11 @@ export const story = `
 <video muted playsinline preload=auto src="${sampleFile("stage")}#t=${sampleTimes(sampleFocus)[1]}" aria-label="Second recording"></video>
 <div class=divider aria-hidden=true>${compare}</div>
 <input id=split type=range min=0 max=100 value=46 aria-label="Compare camera views">
-<button id=original>Original</button><button id=clear>Recovered</button>
+<button id=original aria-keyshortcuts="1">Original</button><button id=clear aria-keyshortcuts="2">Recovered</button>
 <span class=reveal aria-hidden=true>You kept the sound.</span><figcaption hidden></figcaption>
 </figure>
 <div class=transport>
-<button id=listen aria-label="Play sample audio">${play}</button>
+<button id=listen aria-keyshortcuts="Space" aria-label="Play sample audio">${play}</button>
 <button id=mute aria-label="Turn on sound"></button>
 <div class=soundline><canvas height=96 width=1440 aria-hidden=true></canvas><canvas height=96 width=1440 aria-hidden=true></canvas><input type=range id=position aria-label="Moment time" min=0 max=${sampleLength} step=.01 value=0></div>
 <time></time><button id=speed aria-label="Playback speed">1×</button>
@@ -55,6 +55,7 @@ ${other ? `<button id=swap>Switch to ${concert ? "Garba" : "the concert"} ${arro
 <button id=inspect>Explore the architecture ${arrow}</button></div>
 <div class=signalDesk>
 <div class=linked hidden><canvas width=384 height=216 aria-label="Original angle"></canvas><canvas width=384 height=216 aria-label="Second angle"></canvas></div>
+<div class=linkedTools hidden><button id=linkedPlay>Play both</button><button id=linkedSound>Turn on sound</button><button id=linkedSource>Audio · Original</button></div>
 <div class=prints>${["Original", "Second camera"].map((title, i) => `<div class=print><div><strong>${title}</strong><output>${i ? "Waiting for match" : "Reference"}</output></div><canvas width=1400 height=170 aria-label="${title} waveform"></canvas></div>`).join("")}</div>
 <p id=syncState role=status>Synchronize to see where the recordings line up.</p>
 <details id=report><summary>How was this matched?</summary><dl><dt>Run the match to see your measurements.</dt></dl><button id=scope>Inspect alignment ${arrow}</button></details>

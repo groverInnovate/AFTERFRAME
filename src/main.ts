@@ -1,3 +1,4 @@
+import { canScan, showInvite } from "./invitation";
 import {
 	concert,
 	credit,
@@ -173,7 +174,7 @@ function problem(title: string, help: string, control: string) {
 	};
 	dismiss.onclick = () => {
 		note();
-		$(control).focus();
+		$(control === "#host" ? "#start" : control).focus();
 	};
 	retry.focus();
 }
@@ -181,7 +182,18 @@ function home() {
 	show(story);
 	releaseStory = mountStory(main, note);
 	const busy = (value: boolean) => {
-		for (const id of ["host", "demo", "recoverSample", "tech", "inspect"]) {
+		for (const id of [
+			"host",
+			"demo",
+			"recoverSample",
+			"tech",
+			"inspect",
+			"start",
+			"begin",
+			"sync",
+			"switchViews",
+			"device",
+		]) {
 			const control = field(id);
 			control.disabled = value;
 			control.setAttribute("aria-busy", String(value));
@@ -191,6 +203,12 @@ function home() {
 		busy(true);
 		try {
 			await sampleMatch(true);
+		} catch {
+			problem(
+				"We couldn’t build this preview.",
+				"Retry the sample or choose your own recordings in Studio.",
+				"#recoverSample",
+			);
 		} finally {
 			if (document.querySelector("#host")) busy(false);
 		}
@@ -267,11 +285,11 @@ function edit(
 	file: Blob,
 	{ duration, pcm }: { duration: number; pcm: Float32Array },
 ) {
-	show(`<section><video playsinline controls></video><div class=filmstrip><div class=frames><canvas aria-hidden=true width=720 height=128></canvas></div>
+	show(`<section><video playsinline controls></video><div class=zoomStrip><div class=filmstrip><div class=frames><canvas aria-hidden=true width=720 height=128></canvas></div>
 <input aria-label="In" type=range id=left min=0 step=.01>
-<input aria-label="Out" type=range id=right min=3 step=.01></div>
-<div class=deck><label for=left>In <output id=a></output></label><strong id=length></strong><label for=right>Out <output id=b></output></label></div></section>
-<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Choose 3–15 seconds with distinctive sound.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
+<input aria-label="Out" type=range id=right min=3 step=.01></div></div>
+<div class=deck><label for=left>In <output id=a></output></label><strong id=length></strong><label for=right>Out <output id=b></output></label></div><div class="row trimTools"><button id=repeat aria-pressed=false>Loop selection</button><button id=zoom>Zoom · 1×</button></div></section>
+<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Drag the handles around 3–15 seconds of distinctive sound. Your recording stays here.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
 	const video = $<HTMLVideoElement>("video");
 	video.src = url(file);
 	const l = $<HTMLInputElement>("#left"),
@@ -302,6 +320,53 @@ function edit(
 		$("#b").textContent = time(+r.value);
 		video.currentTime = left ? +l.value : +r.value;
 	}
+	let zoom = 1,
+		repeat = false;
+	const scroller = $(".zoomStrip");
+	click("#zoom", () => {
+		zoom = zoom === 8 ? 1 : zoom * 2;
+		$(".filmstrip").style.width = zoom * 100 + "%";
+		$("#zoom").textContent = "Zoom · " + zoom + "×";
+		scroller.scrollLeft =
+			(scroller.scrollWidth * (+l.value + +r.value)) / (2 * duration) -
+			scroller.clientWidth / 2;
+	});
+	click("#repeat", async () => {
+		if (repeat) {
+			repeat = false;
+			$("#repeat").setAttribute("aria-pressed", "false");
+			video.pause();
+			return;
+		}
+		repeat = true;
+		$("#repeat").setAttribute("aria-pressed", "true");
+		video.currentTime = +l.value;
+		try {
+			await video.play();
+		} catch {
+			repeat = false;
+			$("#repeat").setAttribute("aria-pressed", "false");
+			note("Playback unavailable. You can still mark the selection.");
+		}
+	});
+	video.ontimeupdate = () => {
+		if (
+			repeat &&
+			(video.currentTime >= +r.value - 0.03 ||
+				video.currentTime < +l.value - 0.03)
+		)
+			video.currentTime = +l.value;
+	};
+	video.onpause = () => {
+		if (!video.isConnected) return;
+		if (repeat && video.ended) {
+			video.currentTime = +l.value;
+			void video.play().catch(note);
+			return;
+		}
+		repeat = false;
+		$("#repeat").setAttribute("aria-pressed", "false");
+	};
 	l.oninput = () => update(true);
 	r.oninput = () => update(false);
 	update(true);
@@ -966,6 +1031,7 @@ type Room = {
 	start: number;
 	length: number;
 	fingerprint: string;
+	descriptorBytes?: number;
 };
 type Result = {
 	edit?: boolean;
@@ -1036,6 +1102,7 @@ function createRoom(clip: Clip, q: Float32Array) {
 			start: clip.start,
 			length: clip.length,
 			fingerprint,
+			descriptorBytes: descriptor.length,
 		};
 		sessionStorage.setItem("owner", JSON.stringify(room));
 		waiting(room, clip.file);
@@ -1043,11 +1110,35 @@ function createRoom(clip: Clip, q: Float32Array) {
 }
 function waiting(room: Room, file?: Blob) {
 	const { id, owner, invite, start, expires } = room;
+	const remote = canScan(location.origin);
 	show(
-		`<aside><em>Private request · ${cloud ? "Private test devices" : "This computer only"}</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. ${cloud ? "Open on a device with lab access." : "Open in another browser profile here."} Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results aria-live=polite></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
+		`<aside class=waiting><em>Private request · ${remote ? "Invite a guest" : "This computer only"}</em><h1>Waiting for angles</h1>
+<div id=invitation><p>${remote ? "Anyone who scans can see your request. Only show this code to people you trust." : "This link only works here. Open the guest view in another tab to test both sides."}</p>
+<input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button>${remote ? "<button id=share>Share</button>" : "<a id=secondTab target=_blank rel=noopener>Open guest view ↗</a>"}</div></div>
+<p>Keep this tab for owner access. Expires ${date(expires)}.</p>
+<div class=trace><em>${cloud ? "AWS · Mumbai" : "Local server"} / Activity</em>
+<div>Original recording<b>0 B sent</b></div>
+<div>Sound fingerprint<b id=fingerprintSize></b></div>
+<div>Display name, event and duration<b>Shared</b></div>
+<div>Approved excerpts<b id=approved>Checking…</b></div>
+<div>${cloud ? "API Gateway" : "Local service"} · Last check<b id=latency>Connecting…</b></div></div><div id=results aria-live=polite></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
 	);
 	const link = `${location.origin}/#guest/${id}/${invite}`;
 	field("link").value = link;
+	const invitation = $("#invitation");
+	const approved = $("#approved"),
+		latency = $("#latency");
+	$("#fingerprintSize").textContent = room.descriptorBytes
+		? room.descriptorBytes.toLocaleString() + " B encoded"
+		: "Shared";
+	if (remote) {
+		const code = document.createElement("details");
+		code.innerHTML = "<summary>Show private QR code</summary>";
+		invitation.prepend(code);
+		code.ontoggle = () => {
+			if (code.open && !code.querySelector("canvas")) showInvite(code, link);
+		};
+	} else $<HTMLAnchorElement>("#secondTab").href = link;
 	async function copy() {
 		try {
 			await navigator.clipboard.writeText(link);
@@ -1058,16 +1149,17 @@ function waiting(room: Room, file?: Blob) {
 		}
 	}
 	click("#copy", copy);
-	click("#share", async () => {
-		try {
-			await navigator.share({
-				text: "Did you film this part? Check your clips privately. You choose what to send.",
-				url: link,
-			});
-		} catch {
-			await copy();
-		}
-	});
+	if (remote)
+		click("#share", async () => {
+			try {
+				await navigator.share({
+					text: "Did you film this part? Check your clips privately. You choose what to send.",
+					url: link,
+				});
+			} catch {
+				await copy();
+			}
+		});
 	const call = (op: string) => api(`${id}/${op}`, owner);
 	click("#delete", async () => {
 		await call("delete");
@@ -1077,6 +1169,7 @@ function waiting(room: Room, file?: Blob) {
 	});
 	click("#close", async () => {
 		await call("close");
+		invitation.hidden = true;
 		note("Closed to new uploads.");
 	});
 	const box = $("#results");
@@ -1093,10 +1186,19 @@ function waiting(room: Room, file?: Blob) {
 			return;
 		}
 		try {
+			const pollStart = performance.now();
 			const { clips, closed } = await api<{ clips: Result[]; closed: boolean }>(
 				`${id}/results`,
 				owner,
 			);
+			if (box.isConnected) {
+				latency.textContent = Math.round(performance.now() - pollStart) + " ms";
+				if (closed) invitation.hidden = true;
+				approved.textContent =
+					clips.length +
+					" · " +
+					time(clips.reduce((sum, c) => sum + c.length / 1e6, 0));
+			}
 			if (watch) {
 				if (
 					editingIds.length
@@ -1277,6 +1379,7 @@ function waiting(room: Room, file?: Blob) {
 				note("Edit closed because permission could not be verified.");
 				return;
 			}
+			latency.textContent = "Retrying…";
 			note("Connection interrupted. Retrying…");
 		}
 		setTimeout(poll, 1800);
@@ -1357,7 +1460,7 @@ function consent(
 	length: number,
 ) {
 	show(
-		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. ${q.edit ? "Editing is optional." : "No edited films."} A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}${q.edit ? "<label><input type=checkbox id=editFilm> Allow the requester to combine this clip and sound with other angles and save a private MP4. This also allows saving the excerpt.</label>" : ""}<button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
+		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. ${q.edit ? "Editing is optional." : "No edited films."} A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}${q.edit ? "<label><input type=checkbox id=editFilm> Allow the requester to combine this clip and sound with other angles and save a private MP4. This also allows saving the excerpt.</label>" : ""}<div class=trace><em>What leaves your phone</em><div>Original file<b>0 B</b></div><div>Preview with audio<b>${blob.size.toLocaleString()} B</b></div><div role=status id=transfer>Nothing uploaded</div></div><button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
 	);
 	$("strong").textContent = q.name;
 	$<HTMLVideoElement>("video").src = url(blob);
@@ -1382,6 +1485,8 @@ function consent(
 		if (q.edit) field("editFilm").disabled = true;
 		if (q.save) field("save").disabled = true;
 		try {
+			const transfer = $("#transfer");
+			transfer.textContent = "1 / 3 · Verifying and authorizing the preview…";
 			const sha = await digest(blob);
 			await api(`${id}/approve`, key, {
 				receipt,
@@ -1398,9 +1503,18 @@ function consent(
 				type: "video/mp4",
 			});
 			sessionStorage.setItem("receipt", JSON.stringify({ id, receipt }));
+			transfer.textContent = cloud
+				? "2 / 3 · Sending excerpt to private S3…"
+				: "2 / 3 · Sending excerpt to the local server…";
 			await api(`${id}/stage`, grant, blob);
+			transfer.textContent = "3 / 3 · Confirming the stored clip…";
 			await api(`${id}/complete`, receipt);
-			receiptPage(id, receipt);
+			receiptPage(id, receipt, {
+				bytes: blob.size,
+				length,
+				save: rights,
+				edit: editing,
+			});
 		} catch (e) {
 			if (String(e).includes("expired or unavailable")) {
 				if (
@@ -1414,6 +1528,7 @@ function consent(
 				return;
 			}
 			btn.disabled = false;
+			$("#transfer").textContent = "Transfer unconfirmed. Retry or withdraw.";
 			btn.textContent = "Retry approved transfer";
 			note(e);
 			field("keep").disabled = false;
@@ -1426,10 +1541,19 @@ function consent(
 		}
 	});
 }
-function receiptPage(id: string, receipt: string) {
+function receiptPage(
+	id: string,
+	receipt: string,
+	info?: { bytes: number; length: number; save: boolean; edit: boolean },
+) {
 	show(
 		"<aside><em>Private receipt</em><h1>Manage your clip</h1><p>Keep this tab. Withdrawal removes the hosted copy. Issued playback links can last up to 10 seconds. Saved copies and downloaded edits remain.</p><button id=withdraw>Withdraw clip</button></aside>",
 	);
+	if (info)
+		$("#withdraw").insertAdjacentHTML(
+			"beforebegin",
+			`<div class=trace><em>${cloud ? "Private S3 · Mumbai" : "Local server"} / Confirmed</em><div>Original file<b>0 B sent</b></div><div>${time(info.length)} excerpt<b>${info.bytes.toLocaleString()} B</b></div><div>Access<b>${info.edit ? "View, save and edit" : info.save ? "View and save" : "View only"}</b></div></div>`,
+		);
 	click("#withdraw", async () => {
 		await api(`${id}/withdraw`, receipt);
 		sessionStorage.removeItem("receipt");

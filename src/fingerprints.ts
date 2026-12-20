@@ -37,6 +37,25 @@ export function fingerprints(
 	let frame = 0,
 		closed = false;
 	let sound: Float32Array[] | undefined;
+	function tick() {
+		if (closed || linked.hidden) return;
+		cancelAnimationFrame(frame);
+		const play = get("#linkedPlay"),
+			label = videos[0].paused ? "Play both" : "Pause both";
+		if (play.textContent !== label) play.textContent = label;
+		snapshot();
+		desk.style.setProperty(
+			"--head",
+			Math.min(100, (reel.clock() / sampleLength) * 100) + "%",
+		);
+		if (
+			reel.clock() < sampleLength - 0.03 &&
+			!get<HTMLVideoElement>("video").paused
+		)
+			frame = requestAnimationFrame(tick);
+	}
+	for (const event of ["playing", "pause", "seeked"])
+		videos[0].addEventListener(event, tick);
 	const paint = () => {
 		if (!sound) return;
 		peaks(wave, sampleQuery(sound[0]), "#ffffffbb");
@@ -65,7 +84,7 @@ export function fingerprints(
 		button.disabled = true;
 		cancelAnimationFrame(frame);
 		reel.pause();
-		linked.hidden = true;
+		get(".linkedTools").hidden = linked.hidden = true;
 		for (const strip of strips)
 			for (const animation of strip.getAnimations()) animation.cancel();
 		desk.classList.remove("running", "matched");
@@ -140,24 +159,12 @@ export function fingerprints(
 			await Promise.all(animations.map((a) => a.finished));
 			if (closed) return;
 			reel.align(shift);
-			linked.hidden = false;
+			get(".linkedTools").hidden = linked.hidden = false;
 			desk.classList.add("running");
 			status.textContent = `03 / The connection · ${sampleLength} seconds matched · ${Math.round(Math.abs(shift) * 1000)} ms apart. Both videos now share one playhead.`;
 			button.textContent = "Synchronize again";
-			await reel.start();
-			function tick() {
-				if (closed) return;
-				snapshot();
-				desk.style.setProperty(
-					"--head",
-					Math.min(100, (reel.clock() / sampleLength) * 100) + "%",
-				);
-				if (
-					reel.clock() < sampleLength - 0.03 &&
-					!get<HTMLVideoElement>("video").paused
-				)
-					frame = requestAnimationFrame(tick);
-			}
+			if (!document.hidden && !root.querySelector("dialog[open]"))
+				await reel.start();
 			tick();
 		} catch (e) {
 			status.textContent = e instanceof Error ? e.message : "Try again.";
@@ -168,6 +175,8 @@ export function fingerprints(
 	};
 	return () => {
 		closed = true;
+		for (const event of ["playing", "pause", "seeked"])
+			videos[0].removeEventListener(event, tick);
 		resize.disconnect();
 		cancelAnimationFrame(frame);
 	};

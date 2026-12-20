@@ -63,6 +63,17 @@ try {
 		await p.waitForFunction(
 			() => document.querySelector("video").readyState >= 2,
 		);
+		await p.click("#zoom");
+		assert.ok(
+			await p
+				.locator(".zoomStrip")
+				.evaluate((el) => el.scrollWidth > el.clientWidth),
+		);
+		await p.click("#repeat");
+		await p.waitForFunction(() => !document.querySelector("video").paused);
+		await p.click("#repeat");
+		await p.waitForFunction(() => document.querySelector("video").paused);
+		assert.equal(await p.getAttribute("#repeat", "aria-pressed"), "false");
 		await snap("trim");
 		assert.deepEqual(errors, []);
 		await p.close();

@@ -6,7 +6,7 @@ try {
 	for (const width of [1440, 390]) {
 		const p = await browser.newPage({
 			viewport: { width, height: width === 390 ? 844 : 940 },
-			reducedMotion: "reduce",
+			reducedMotion: width === 390 ? "reduce" : "no-preference",
 		});
 		const errors = [],
 			outgoing = [];
@@ -32,9 +32,34 @@ try {
 				(v) => v.readyState >= 2 && !v.seeking,
 			),
 		);
+		if (width === 1440) {
+			await p.waitForFunction(
+				() =>
+					document.querySelector("#split").value === "100" &&
+					!document.querySelector("video").paused,
+			);
+			await p.waitForSelector(".revealed");
+			assert.ok(
+				await p.evaluate(() =>
+					[...document.querySelectorAll("video")].every(
+						(v) => v.muted && !v.paused,
+					),
+				),
+			);
+			await p.waitForFunction(
+				() =>
+					document.querySelector("#split").value === "46" &&
+					document.querySelector("video").paused,
+			);
+		} else {
+			assert.equal(await p.inputValue("#split"), "46");
+		}
 		await p.click("#tech");
 		await p.click("#signal");
 		await p.waitForSelector("#shift:visible");
+		await p.waitForFunction(
+			() => document.querySelector("#shift").value === "-0.01",
+		);
 		assert.equal(await p.inputValue("#shift"), "-0.01");
 		await p.click("#watch");
 		await p.waitForSelector('#two[aria-pressed="true"]');

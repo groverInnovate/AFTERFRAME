@@ -155,9 +155,9 @@ export function mountReel(root: HTMLElement, note: (s: string) => void) {
 				(muted ? "m13 0 6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14"),
 		);
 		sound.ariaLabel = muted ? "Turn on sound" : "Mute sound";
-		get("#audioSource").textContent = secondary
-			? "Audio · Second"
-			: "Audio · Original";
+		get("#linkedSound").textContent = muted ? "Turn on sound" : "Mute sound";
+		get("#linkedSource").textContent = get("#audioSource").textContent =
+			secondary ? "Audio · Second" : "Audio · Original";
 	}
 	function manual() {
 		stage.classList.remove("revealed");
@@ -200,11 +200,13 @@ export function mountReel(root: HTMLElement, note: (s: string) => void) {
 	sound.onclick = () => {
 		muted = !muted;
 		volume();
+		if (!muted && a.paused) void start();
 	};
 	get("#audioSource").onclick = () => {
 		secondary = !secondary;
 		muted = false;
 		volume();
+		if (a.paused) void start();
 	};
 	get("#speed").onclick = () => {
 		a.playbackRate = b.playbackRate = a.playbackRate === 1 ? 0.5 : 1;
@@ -242,14 +244,47 @@ export function mountReel(root: HTMLElement, note: (s: string) => void) {
 			cap.textContent = "Sample unavailable. You can still open Studio.";
 		};
 	}
+	get("#linkedSound").onclick = () => sound.click();
+	get("#linkedSource").onclick = () => get("#audioSource").click();
+	get("#linkedPlay").onclick = () => play.click();
+	function shortcuts(e: KeyboardEvent) {
+		if (
+			e.altKey ||
+			e.ctrlKey ||
+			e.metaKey ||
+			e.repeat ||
+			root.querySelector("dialog[open]")
+		)
+			return;
+		const target = e.target as HTMLElement;
+		if (target.closest("a,button,input,summary,[contenteditable]")) return;
+		const box = stage.getBoundingClientRect();
+		if (box.bottom < 80 || box.top > innerHeight) return;
+		const key = { "1": "#original", "2": "#clear", " ": "#listen", m: "#mute" }[
+			e.key
+		];
+		if (key) {
+			e.preventDefault();
+			get(key).click();
+		}
+	}
+	document.addEventListener("keydown", shortcuts);
 	volume();
 	wipe(46);
 	display(focus);
 	ready();
-	const observer = new IntersectionObserver(([e]) => {
-		if (!e.isIntersecting) pause();
+	// Both surfaces use these same videos. Check current layout, since a pending
+	// scroll notification can arrive just after a reduced-motion match starts.
+	const linked = get(".linked");
+	const visible = (el: HTMLElement) => {
+		const rect = el.getBoundingClientRect();
+		return rect.bottom > 0 && rect.top < innerHeight && rect.height > 0;
+	};
+	const observer = new IntersectionObserver(() => {
+		if (!visible(stage) && !visible(linked)) pause();
 	});
 	observer.observe(stage);
+	observer.observe(linked);
 	function hide() {
 		if (document.hidden) pause();
 	}
@@ -269,6 +304,7 @@ export function mountReel(root: HTMLElement, note: (s: string) => void) {
 			cancelAnimationFrame(animation);
 			pause();
 			observer.disconnect();
+			document.removeEventListener("keydown", shortcuts);
 			document.removeEventListener("visibilitychange", hide);
 			for (const v of [a, b]) {
 				v.oncanplay = v.onloadeddata = v.onerror = null;

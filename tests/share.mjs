@@ -23,6 +23,19 @@ try {
 	await h.check("#allow");
 	await click(h, "create");
 	const link = await h.inputValue("#link");
+	assert.equal(await h.getAttribute("#secondTab", "href"), link);
+	assert.equal(await h.locator("#invitation canvas").count(), 0);
+	await h.locator("#latency").filter({ hasText: /ms/ }).waitFor();
+	assert.match(await h.innerText(".trace"), /0 B sent/);
+	const tab = h.waitForEvent("popup");
+	await click(h, "secondTab");
+	const guestTab = await tab;
+	await guestTab.waitForSelector("#guest", { state: "attached" });
+	assert.equal(
+		await guestTab.evaluate(() => sessionStorage.getItem("owner")),
+		null,
+	);
+	await guestTab.close();
 	await h.reload();
 	await h.locator("#reopen").setInputFiles("public/stage.mp4");
 	await h.getByText(/Different recording/).waitFor();
@@ -78,6 +91,7 @@ try {
 	await g.context().setOffline(false);
 	await click(g, "approve");
 	await g.waitForSelector("#withdraw");
+	assert.match(await g.innerText(".trace"), /View and save/);
 	assert.equal(upload, digest);
 	await click(h, "view");
 	await click(h, "two");

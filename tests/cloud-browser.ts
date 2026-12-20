@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import jsQR from "jsqr";
 import { chromium } from "playwright";
 import { coordinate, type RecordState, type Store } from "../src/cloud";
 import { validate } from "../src/service";
@@ -89,7 +90,25 @@ try {
 	await h.fill("#name", "Host");
 	await h.fill("#alias", "Dev");
 	await h.click("#create");
-	await g.goto(await h.inputValue("#link"));
+	await h.click("#invitation summary");
+	const image = await h.locator("#invitation canvas").evaluate((el) => {
+		const canvas = el as HTMLCanvasElement;
+		const size = canvas.width;
+		const data = canvas.getContext("2d")?.getImageData(0, 0, size, size).data;
+		if (!data) throw Error("Missing QR pixels");
+		let binary = "";
+		for (let i = 0; i < data.length; i += 16000)
+			binary += String.fromCharCode(...data.subarray(i, i + 16000));
+		return { pixels: btoa(binary), size };
+	});
+	const decoded = jsQR(
+		new Uint8ClampedArray(Buffer.from(image.pixels, "base64")),
+		image.size,
+		image.size,
+	);
+	assert.ok(decoded);
+	assert.equal(decoded.data, await h.inputValue("#link"));
+	await g.goto(decoded.data);
 	await g.locator("#guest").setInputFiles("public/stage.mp4");
 	await g.click("#encode");
 	await g.waitForSelector("#approve");
@@ -106,7 +125,7 @@ try {
 	await h.click("#delete");
 	await h.getByText(/approved clips deleted/).waitFor();
 	console.log(
-		"Cloud build against intercepted transport: verified consent, direct PUT, playback, view-only rights, withdrawal, delete",
+		"Cloud build against intercepted transport: verified QR guest join, consent, direct PUT, playback, view-only rights, withdrawal, delete",
 	);
 } finally {
 	await browser.close();
