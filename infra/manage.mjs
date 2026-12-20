@@ -220,7 +220,7 @@ function run() {
 	}
 	// Explicit allowlist, no working directory sync.
 	const assets = readdirSync(`${dir}/web/assets`)
-		.filter((s) => /^[\w.-]+\.(css|js|woff2?)$/.test(s))
+		.filter((s) => /^[\w.-]+\.(css|js|jpg|woff2?)$/.test(s))
 		.map((s) => `assets/${s}`);
 	for (const file of [
 		...assets,

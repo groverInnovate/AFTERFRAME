@@ -1,4 +1,6 @@
+import { mountStory, story } from "./story";
 import "./style.css";
+import "./story.css";
 import type { Source } from "./compose";
 import { covers, type Span, timeline } from "./coverage";
 import DSP from "./dsp?worker&inline";
@@ -27,12 +29,17 @@ function launchStudio(
 	show("");
 	releaseEdit = studio(main, sources, back, permit, sample);
 }
+let releaseStory: (() => void) | undefined;
 function show(html: string) {
+	releaseStory?.();
+	releaseStory = undefined;
 	releaseEdit?.();
 	releaseEdit = undefined;
 	for (const v of document.querySelectorAll("video")) v.pause();
 	for (const u of urls.splice(0)) URL.revokeObjectURL(u);
 	main.innerHTML = html;
+	if (main.querySelector(".intro") === null) main.focus();
+	window.scrollTo(0, 0);
 	note();
 }
 function click(s: string, fn: () => unknown) {
@@ -106,19 +113,19 @@ async function sampleMatch(recover: boolean) {
 	else compare();
 }
 function home() {
-	show(`<section><figure><video muted playsinline src="/house.mp4#t=5"></video></figure>
-<div class=row><small>01　/　HOUSE</small><input aria-label="Sample time" type=range min=0 max=10 step=.01 value=5><output>5.00 s</output></div></section>
-<aside><em>Sample event　/　Shadow theatre</em><h1>Someone else may have filmed it.</h1>
-<label class="pick primary">Find my moment<input id=host type=file accept="video/*,audio/*"></label><button id=demo>Try the demo</button><p>Choose a recording to start. Your original stays on this device.</p><button id=device>Test this device with sample footage</button></aside>`);
-	const range = $<HTMLInputElement>("input");
-	range.oninput = () => {
-		$<HTMLVideoElement>("video").currentTime = +range.value;
-		$("output").textContent = time(+range.value);
-	};
+	show(story);
+	releaseStory = mountStory(main, note);
+	click("#recoverSample", () => sampleMatch(true));
 	picker("host", "Find my moment", async ([file]) => {
-		note("Reading sound locally…");
-		const data = await read(file);
-		edit(file, data);
+		field("host").disabled = field("demo").disabled = true;
+		try {
+			note("Reading sound locally…");
+			const data = await read(file);
+			edit(file, data);
+		} finally {
+			if (document.querySelector("#host"))
+				field("host").disabled = field("demo").disabled = false;
+		}
 	});
 	click("#device", async () => {
 		const btn = field("device");
@@ -157,14 +164,20 @@ function home() {
 		}
 	});
 	click("#demo", async () => {
-		await sampleMatch(false);
+		field("host").disabled = field("demo").disabled = true;
+		try {
+			await sampleMatch(false);
+		} finally {
+			if (document.querySelector("#host"))
+				field("host").disabled = field("demo").disabled = false;
+		}
 	});
 }
 function edit(
 	file: Blob,
 	{ duration, pcm }: { duration: number; pcm: Float32Array },
 ) {
-	show(`<section><video playsinline controls></video><canvas width=720 height=128></canvas>
+	show(`<section><video playsinline controls></video><div class=filmstrip><canvas aria-hidden=true width=720 height=128></canvas></div>
 <label>In <output id=a></output><input type=range id=left min=0 step=.01></label>
 <label>Out <output id=b></output><input type=range id=right min=3 step=.01></label></section>
 <aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Choose 3–15 seconds with distinctive sound.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
@@ -185,6 +198,11 @@ function edit(
 			l.value = String(
 				Math.max(+r.value - 15, Math.min(+r.value - 3, +l.value)),
 			);
+		const strip = $(".filmstrip");
+		strip.style.setProperty("--in", `${(100 * +l.value) / duration}%`);
+		strip.style.setProperty("--out", `${100 - (100 * +r.value) / duration}%`);
+		l.setAttribute("aria-valuetext", time(+l.value));
+		r.setAttribute("aria-valuetext", time(+r.value));
 		$("#a").textContent = time(+l.value);
 		$("#b").textContent = time(+r.value);
 		video.currentTime = left ? +l.value : +r.value;
@@ -195,7 +213,7 @@ function edit(
 	const canvas = $<HTMLCanvasElement>("canvas"),
 		ctx = canvas.getContext("2d");
 	if (ctx) {
-		ctx.fillStyle = "#ffb561";
+		ctx.fillStyle = "#ff8767";
 		for (let i = 0; i < 720; i += 3) {
 			let h = 1;
 			for (
@@ -269,7 +287,7 @@ function scan(
 	) => void,
 ) {
 	show(
-		`<aside><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list></div></aside>`,
+		`<aside><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list aria-live=polite></div></aside>`,
 	);
 	picker("guest", "Check my videos", async (files) => {
 		if (files.length > 10) throw Error("Choose at most 10 files.");
@@ -488,6 +506,8 @@ function player(
 			return;
 		}
 		note();
+		$("figure").style.setProperty("--wipe", `${n}%`);
+		$("figure").classList.toggle("comparing", n > 0 && n < 100);
 		w.style.clipPath = `inset(0 ${100 - n}% 0 0)`;
 		$("#one").setAttribute("aria-pressed", String(n === 0));
 		$("#two").setAttribute("aria-pressed", String(n === 100));
@@ -767,7 +787,7 @@ function createRoom(clip: Clip, q: Float32Array) {
 function waiting(room: Room, file?: Blob) {
 	const { id, owner, invite, start, expires } = room;
 	show(
-		`<aside><em>Private request · ${cloud ? "Private test devices" : "This computer only"}</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. ${cloud ? "Open on a device with lab access." : "Open in another browser profile here."} Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
+		`<aside><em>Private request · ${cloud ? "Private test devices" : "This computer only"}</em><h1>Waiting for angles</h1><p>Expires ${date(expires)}. Forwarding exposes request details. ${cloud ? "Open on a device with lab access." : "Open in another browser profile here."} Keep this tab for owner access.</p><input readonly aria-label="Invitation" id=link><div class=row><button id=copy class=primary>Copy link</button><button id=share>Share</button></div><div id=results aria-live=polite></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
 	);
 	const link = `${location.origin}/#guest/${id}/${invite}`;
 	field("link").value = link;

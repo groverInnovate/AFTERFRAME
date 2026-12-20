@@ -25,6 +25,35 @@ try {
 			});
 		};
 		await snap("start");
+		assert.ok(
+			await p.locator(".sample .row small").evaluate((label) => {
+				const range = document.createRange();
+				range.selectNodeContents(label);
+				return range.getClientRects().length === 1;
+			}),
+		);
+		const split = p.locator("#split");
+		await split.press("End");
+		assert.equal(
+			await split.getAttribute("aria-valuetext"),
+			"100% original, 0% stage",
+		);
+		await split.press("Home");
+		assert.equal(
+			await split.getAttribute("aria-valuetext"),
+			"0% original, 100% stage",
+		);
+		await p.locator("#scrub").press("Home");
+		await p.waitForFunction(() => {
+			const [house, stage] = document.querySelectorAll("video");
+			return (
+				house.readyState >= 2 &&
+				stage.readyState >= 2 &&
+				Math.abs(house.currentTime) < 0.02 &&
+				Math.abs(stage.currentTime - 1.25) < 0.02
+			);
+		});
+		await snap("compare");
 		await p.getByText("Try the demo").click();
 		await p.getByRole("button", { name: "Stage", exact: true }).click();
 		await snap("reveal");
