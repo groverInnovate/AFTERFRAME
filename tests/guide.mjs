@@ -22,11 +22,15 @@ try {
 		const errors = [];
 		context.on("page", (t) => t.on("pageerror", (e) => errors.push(e.message)));
 		context.on("request", (r) => {
+			// The production workspace starts its DSP worker from a private blob URL.
+			const u = new URL(r.url());
+			const worker = u.protocol === "blob:" && r.resourceType() === "script";
 			if (
 				r.method() !== "GET" ||
-				r.url().includes(".mp4") ||
-				r.url().includes("/v1/") ||
-				!r.url().startsWith(url)
+				u.origin !== new URL(url).origin ||
+				(!worker &&
+					(!/^https?:$/.test(u.protocol) ||
+						/\.mp4$|^\/(v1|api)\//.test(u.pathname)))
 			)
 				errors.push(r.method() + " unexpected request");
 		});
