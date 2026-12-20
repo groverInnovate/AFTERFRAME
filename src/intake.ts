@@ -23,7 +23,7 @@ export const landing = `<div class=intake>
 </label>
 <div class=limits>3 seconds to 5 minutes &nbsp;·&nbsp; Include the original sound</div>
 <div class=how><div>${lock} Your recording stays on this device</div>
-<details><summary>How it works</summary><ol><li>Mark 3–15 seconds of sound around the moment.</li><li>Invite a guest or check your own videos. An invitation shares a sound fingerprint, your display name and event details.</li><li>Guests choose what to share. If they allow editing, Studio builds a cut you can adjust and save.</li></ol></details></div>
+<button type=button id=device>Check this device</button><details><summary>Quick guide</summary><ol><li>Mark 3–15 seconds of sound around the moment.</li><li>Invite a guest or check your own videos. An invitation shares a sound fingerprint, your display name and event details.</li><li>Guests choose what to share. If they allow editing, Studio builds a cut you can adjust and save.</li></ol></details></div>
 </div>`;
 export function wireDrop(input: HTMLInputElement) {
 	const zone = input.closest("label");

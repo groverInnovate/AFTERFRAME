@@ -409,3 +409,17 @@ body:has(.requestForm, .previewVideo) header {
 		letter-spacing: 0.02em;
 	}
 }
+.how #device {
+	width: auto;
+	min-height: 32px;
+	margin: -7px 0;
+	padding: 0 4px;
+	border: none;
+	font: inherit;
+	font-weight: 610;
+	color: var(--burnt);
+}
+.how #device:hover {
+	background: none;
+	text-decoration: underline;
+}

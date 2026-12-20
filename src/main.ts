@@ -92,6 +92,27 @@ function home() {
 	show(landing);
 	const host = field("host");
 	wireDrop(host);
+	const device = field("device");
+	click("#device", async () => {
+		device.disabled = true;
+		device.textContent = "Testing MP4…";
+		try {
+			const { checkDevice } = await import("./device");
+			await checkDevice();
+			if (device.isConnected)
+				note(
+					"This browser encoded, trimmed and decoded a 3.5 s H.264 + AAC test locally. Your own file may use a different format.",
+				);
+		} catch {
+			if (device.isConnected)
+				note(
+					"Couldn’t verify MP4 export. Try a recent desktop Chrome browser. You can still try matching here.",
+				);
+		} finally {
+			device.disabled = false;
+			device.textContent = "Check this device";
+		}
+	});
 	picker("host", "Choose your recording", async ([file]) => {
 		const ac = new AbortController();
 		show(progressPanel("Reading your recording"));

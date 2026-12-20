@@ -21,6 +21,8 @@ for (const engine of [chromium, webkit]) {
 				).json(),
 		);
 		assert.equal(manifest.display, "standalone");
+		await p.click("#device");
+		await p.getByText(/encoded, trimmed and decoded/).waitFor();
 		await pair(p);
 		console.log(engine.name(), await p.locator("footer").textContent());
 		await p.screenshot({
