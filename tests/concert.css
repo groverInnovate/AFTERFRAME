@@ -1,0 +1,165 @@
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+* {
+	box-sizing: border-box;
+}
+body {
+	background:
+		radial-gradient(ellipse at top right, #2f1b14, transparent 50%), #0f0e0d;
+	color: #fffbf5;
+	margin: 0 auto;
+	width: min(1140px, 92%);
+	min-height: 100svh;
+	font:
+		1rem / 1.45 "Instrument Sans Variable",
+		sans-serif;
+}
+header,
+nav,
+.controls {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+header {
+	justify-content: space-between;
+	padding: 26px 0;
+	margin-bottom: 24px;
+	border-bottom: 1px solid #ffffff26;
+}
+header a {
+	font-weight: 770;
+	text-decoration: none;
+	letter-spacing: 0.08em;
+	color: inherit;
+}
+small,
+figcaption,
+output {
+	font:
+		0.76rem "IBM Plex Mono",
+		monospace;
+	color: #ffac83;
+}
+h1 {
+	font:
+		italic clamp(2.3rem, 5vw, 5.1rem) / 1.05 Georgia,
+		serif;
+	letter-spacing: -0.045em;
+	margin: 24px 0 8px;
+}
+p {
+	color: #d3c8bf;
+	margin: 12px 0 22px;
+}
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 14px;
+}
+figure {
+	position: relative;
+	margin: 0;
+	background: black;
+	border-radius: 15px;
+	overflow: hidden;
+}
+video {
+	width: 100%;
+	display: block;
+	aspect-ratio: 16 / 9;
+	object-fit: contain;
+}
+figcaption {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	padding: 5px 9px;
+	background: #090808db;
+	border-radius: 6px;
+}
+figure + figure figcaption {
+	color: #9ce9d0;
+}
+.controls {
+	margin: 18px 0;
+	flex-wrap: wrap;
+}
+button {
+	border: 1px solid #ffffff42;
+	padding: 10px 20px;
+	border-radius: 28px;
+	min-height: 44px;
+	background: #1b1816;
+	font:
+		600 0.93rem "Instrument Sans Variable",
+		sans-serif;
+	color: inherit;
+	cursor: pointer;
+}
+button:disabled {
+	opacity: 0.55;
+}
+button[aria-pressed="true"],
+#play {
+	color: #1b100a;
+	background: #ff905c;
+	border-color: transparent;
+}
+input {
+	flex: 1;
+	min-width: 54px;
+	accent-color: #ff905c;
+	height: 42px;
+}
+details {
+	border-top: 1px solid #fff2;
+	padding: 16px 0;
+	color: #c7bcb3;
+	font-size: 0.87rem;
+}
+summary {
+	cursor: pointer;
+}
+details a {
+	color: #ffaf81;
+}
+@media (max-width: 670px) {
+	.pair {
+		grid-template-columns: 1fr;
+		gap: 8px;
+	}
+	header {
+		padding: 12px 0;
+		margin-bottom: 12px;
+	}
+	small {
+		text-align: right;
+	}
+	button {
+		font-size: 0.82rem;
+		padding: 7px 12px;
+	}
+	p {
+		font-size: 0.9rem;
+		margin: 8px 0 12px;
+	}
+	h1 {
+		margin-top: 13px;
+	}
+	video {
+		max-height: 26svh;
+	}
+	.controls {
+		margin: 10px 0;
+		gap: 6px;
+	}
+	#inspect {
+		width: 100%;
+	}
+	figcaption {
+		font-size: 0.63rem;
+		top: 4px;
+		left: 4px;
+	}
+}

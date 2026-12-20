@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>AFTERFRAME · Concert review</title>
+<link rel=stylesheet href="./concert.css">
+<header><a href="/">AFTERFRAME</a><small>Local review · Two cameras</small></header>
+<nav aria-label="Concert">
+<button type="button" id=singer>01 &nbsp; Lost in the crowd</button>
+<button type="button" id=hands>02 &nbsp; Hands in the air</button>
+</nav>
+<main>
+<h1>Concert review</h1>
+<p id=story></p>
+<div class=pair>
+<figure><video playsinline preload=auto aria-label="First recording"><track kind="captions" label="Concert sound" srclang="en" src="./concert.vtt"></video><figcaption>01 / Your view</figcaption></figure>
+<figure><video muted playsinline preload=auto aria-label="Comparison"></video><figcaption id=mode>02 / Second camera</figcaption></figure>
+</div>
+<div class=controls>
+<button type="button" disabled id=play>Play both</button>
+<input disabled type=range min=0 max=6 value=0 step=.01 aria-label="Position in both recordings">
+<output>0.00 s</output>
+<button type="button" disabled id=inspect>See the missed frame</button>
+</div>
+<p role="status"></p>
+<details open><summary>Where this came from</summary><p>Two audience recordings from the <a target="_blank" rel=noreferrer href="https://shiranaziz.github.io/crowdsourced_audio_enhancement/">Interspeech research examples</a>. The researchers supplied excerpts of the same passage. AFTERFRAME matches their sound again here. Only the first recording plays audio. No added obstructions or fabricated frames. Private evaluation only.</p></details>
+</main>
+<script type=module src="./concert.ts"></script>
+</html>

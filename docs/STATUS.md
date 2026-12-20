@@ -84,3 +84,12 @@ Technical view animates six steps using SVG paths and browser animations. Select
 The review player keeps the original soundtrack through the reveal. Camera buttons include current thumbnails. The coverage rails show available intervals. Space toggles playback with focus on the review surface and 1 or 2 switches views. The trim controls use native ranges. The editor timeline can seek by shot or by time. The lit and dim layouts respect reduced motion.
 
 Validation included 15 unit tests, a production build, loopback guard, tests/story.mjs, tests/journey.mjs, tests/timing.mjs, tests/coverage.mjs at 200% text size, recovery, studio export, offline local search and guest consent. In one desktop Chrome timing run, maximum drift was 38 ms over ten camera switches. Browser emulation does not cover physical phones or assistive technology testing. No new cloud provisioning or real guest upload was part of this change.
+
+## Private concert review
+
+Run Vite locally and open /tests/concert.html in desktop Chrome. This development page is separate from the release. The four source files stay in ignored build/angles and are absent from Git, the regular demo and AWS. The research page [Crowdsourced Audio Enhancement](https://shiranaziz.github.io/crowdsourced_audio_enhancement/) already presents overlapping excerpts of the same performance. Reuse rights for publishing the clips or edits have not been established. No artificial offsets or visual blocks were added. These are selected examples, not an independent benchmark.
+
+- The #singer pair uses Example III, PBK0KhePfLQ (h16.mp4) and IGOIUivTDpA (h15.mp4). The first camera loses framing. For a 6 s window starting at 0.40 s the matcher found 0.39 s in the second source. Studio passed five checks and automatically cut to the other camera at 2.00 s. Inspect 2.36 s.
+- The #hands pair uses Example II, GdUXNEJW9uQ (12.mp4) and 6Wb6fIFZfAY (10.mp4). Raised hands partially obscure the stage. A 6 s trial failed Studio verification. A 4.5 s window starting at 1.80 s matched 1.83 s and passed three timing checks. The automatic plan stayed with camera one. An explicit camera lock selects camera two for the opening shot. Inspect 0.32 s.
+
+The page calls the existing decoder, matcher, alignment checks, shot planner and renderer in-browser. It plays the original sound once and holds the cut in memory. Chrome playback, end state and 390 px mobile layout inspected for both clips.
