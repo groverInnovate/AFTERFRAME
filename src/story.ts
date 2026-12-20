@@ -1,4 +1,5 @@
 import { analyze } from "./analysisView";
+import { architecture } from "./architecture";
 import { read } from "./media";
 import { credit, samplePreview } from "./sample";
 
@@ -14,9 +15,9 @@ export const story = `
 <em>A winter sangeet</em>
 <h1>Dadaji<br><i>danced.</i></h1>
 <p>The one time he got up to dance, someone stepped in front of your phone. Afterframe uses the sound you caught to find those eight seconds in another guest’s video.</p>
-<div class=actions><label class="pick primary">${icon("M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6")}Find my moment<input id=host type=file accept="video/*,audio/*"></label>
-<button id=demo>${play}Try the demo</button></div>
-<p class=privacy>${icon("M5 10h14v11H5Zm3 0V7a4 4 0 0 1 8 0v3")}Your original stays on this device.</p>
+<div class=actions><button id=demo class=primary>${play}Try the demo</button><label class="pick">${icon("M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6")}Find my moment<input id=host type=file accept="video/*,audio/*"></label>
+</div>
+<p class=privacy>${icon("M5 10h14v11H5Zm3 0V7a4 4 0 0 1 8 0v3")}8-second demo · Your own video stays on this device.</p>
 </div>
 <div class="transport"><button id=listen aria-label="Play sample audio">${play}</button>
 <div class=trackName><strong>Garba · Mehsana</strong><small>Festival recording</small></div>
@@ -180,10 +181,12 @@ export function mountStory(root: HTMLElement, note: (v: string) => void) {
 	const dialog = get<HTMLDialogElement>("dialog");
 	const inspect = () => {
 		audio.pause();
-		analyze(
-			dialog,
-			async () => Promise.all([house ?? load("house"), load("stage")]),
-			() => get("#demo").click(),
+		architecture(dialog, () =>
+			analyze(
+				dialog,
+				async () => Promise.all([house ?? load("house"), load("stage")]),
+				() => get("#demo").click(),
+			),
 		);
 	};
 	get("#tech").onclick = get("#inspect").onclick = inspect;

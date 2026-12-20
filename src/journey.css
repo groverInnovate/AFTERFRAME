@@ -1,0 +1,579 @@
+.blueprint {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 34px 12%;
+	padding: 24px 5%;
+	border: 1px solid #ffffff17;
+	border-radius: 18px;
+	background:
+		radial-gradient(#fcead51c 0.8px, transparent 1px) 0 0 / 14px 14px,
+		radial-gradient(ellipse at top left, #302117, #100e0e 70%);
+}
+.blueprint .node {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	min-width: 0;
+	background: none;
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	color: #dad2cd;
+	font-size: 1rem;
+	line-height: 1.24;
+}
+.node svg {
+	width: 62px;
+	height: 62px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	color: #aa9b90;
+	margin-bottom: 5px;
+}
+.node small,
+.caption output {
+	font:
+		0.7rem "IBM Plex Mono",
+		monospace;
+	color: #bcafa7;
+}
+.node:nth-child(4) {
+	grid-column: 3;
+	grid-row: 2;
+}
+.node:nth-child(5) {
+	grid-column: 2;
+	grid-row: 2;
+}
+.node:nth-child(6) {
+	grid-column: 1;
+	grid-row: 2;
+}
+.node:not(:last-child):after {
+	content: "";
+	position: absolute;
+	top: 31px;
+	left: 79%;
+	width: 89%;
+	height: 2px;
+	background:
+		linear-gradient(90deg, #615851 50%, transparent 50%) 0 0 / 10px 2px;
+}
+.node:nth-child(3):after {
+	transform: rotate(90deg);
+	transform-origin: left;
+	top: calc(100% + 4px);
+	left: 50%;
+	width: 28px;
+}
+.node:nth-child(4):after,
+.node:nth-child(5):after {
+	left: auto;
+	right: 79%;
+	transform: rotate(180deg);
+}
+.node.passed svg,
+.node .echo {
+	color: #71d9c4;
+}
+.node[aria-pressed="true"] svg,
+.node:hover svg,
+.caption output {
+	color: #ff985e;
+	filter: drop-shadow(0 0 12px #ff783299);
+}
+.node[aria-pressed="true"] strong {
+	color: #ffbb91;
+}
+.node:is(.passed, [aria-pressed="true"]):after {
+	background-image: linear-gradient(90deg, #ff9459 50%, transparent 50%);
+}
+.caption {
+	display: flex;
+	align-items: baseline;
+	gap: 18px;
+	margin: 22px 0 6px;
+}
+.caption output {
+	flex: none;
+}
+.caption p {
+	min-height: 4.5em;
+	font-size: 1rem;
+	line-height: 1.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.node[aria-pressed="true"] path {
+		stroke-dasharray: 350;
+		animation: ink 1.4s ease both;
+	}
+	.node[aria-pressed="true"]:after {
+		animation: send 0.48s linear infinite;
+	}
+	.node[aria-pressed="true"] .echo {
+		animation: alignTrack 2s ease both;
+	}
+	@keyframes ink {
+		from {
+			stroke-dashoffset: 350;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+	@keyframes send {
+		to {
+			background-position: 10px 0;
+		}
+	}
+	@keyframes alignTrack {
+		from {
+			transform: translate(10px, 10px);
+		}
+		to {
+			transform: translate(0, 10px);
+		}
+	}
+}
+@media (max-width: 620px) {
+	.blueprint {
+		padding: 14px 4%;
+		gap: 24px 12%;
+		grid-template-columns: repeat(2, 1fr);
+	}
+	.blueprint .node {
+		font-size: 0.83rem;
+	}
+	.node svg {
+		width: 40px;
+		height: 40px;
+		margin: 0;
+	}
+	.node small {
+		font-size: 0.6rem;
+	}
+	.blueprint .node:nth-child(3) {
+		grid-area: 2 / 2;
+	}
+	.blueprint .node:nth-child(4) {
+		grid-area: 2 / 1;
+	}
+	.blueprint .node:nth-child(5) {
+		grid-area: 3 / 1;
+	}
+	.blueprint .node:nth-child(6) {
+		grid-area: 3 / 2;
+	}
+	.blueprint .node:nth-child(odd):after {
+		left: 76%;
+		top: 20px;
+		width: 75%;
+		transform: none;
+	}
+	.blueprint .node:nth-child(3):after {
+		left: auto;
+		right: 76%;
+		transform: rotate(180deg);
+		transform-origin: center;
+	}
+	.blueprint .node:nth-child(even):after {
+		left: 50%;
+		top: calc(100% + 3px);
+		transform: rotate(90deg);
+		transform-origin: left;
+		width: 19px;
+	}
+	.caption {
+		display: block;
+		margin: 12px 0;
+	}
+	.caption p {
+		margin: 6px 0;
+		font-size: 0.89rem;
+		min-height: 7em;
+	}
+	#signal {
+		font-size: 0.82rem;
+		padding: 8px;
+	}
+}
+.review figure {
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	touch-action: pan-y;
+	background: #000;
+}
+.review #scene {
+	position: absolute;
+	left: 12px;
+	top: 12px;
+	background: #0c0908d9;
+	border: 1px solid #ffffff26;
+	border-radius: 30px;
+	color: white;
+	font:
+		0.72rem "IBM Plex Mono",
+		monospace;
+	letter-spacing: 0;
+	padding: 7px 12px;
+	pointer-events: none;
+}
+.deck {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.deck #dim {
+	width: auto;
+	font-size: 0.8rem;
+	padding: 5px 12px;
+	margin: 0;
+	min-height: 44px;
+	border: 0;
+}
+.review .row {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.review .track {
+	display: block;
+}
+.review .row button {
+	font-size: 0.94rem;
+	min-height: 46px;
+	padding: 6px;
+	margin: 3px 0;
+	border-color: #514d49;
+}
+.review .console #sound {
+	flex: 1.7;
+}
+.review .angles button {
+	background: #1f1c19;
+	justify-content: flex-start;
+}
+.review .angles canvas {
+	margin: 0;
+	width: 42%;
+	border-radius: 6px;
+	background: #080707;
+	aspect-ratio: 16 / 9;
+}
+.review .angles button[aria-pressed="true"] {
+	border-color: #ff975d;
+	color: #ffb68a;
+	background: #362016;
+}
+.review .take button {
+	margin: 12px 0 5px;
+}
+.reviewInfo .keys {
+	font-size: 0.8rem;
+	color: #c4bcb7;
+	margin: 22px 0;
+}
+body:has(.review.dim) {
+	background: #000;
+}
+:root:has(.review.dim) {
+	background: black;
+}
+main:has(.review.dim) {
+	grid-template-columns: 1fr;
+}
+.review.dim {
+	width: min(100%, 960px);
+	margin: auto;
+}
+.review.dim + .reviewInfo {
+	width: min(100%, 960px);
+	margin: auto;
+}
+.review.dim figure {
+	max-height: 60svh;
+	width: 100%;
+}
+progress {
+	display: block;
+	accent-color: #ff8a4e;
+	width: 100%;
+	height: 8px;
+	margin-top: 10px;
+}
+@media (max-width: 860px) {
+	body:has(.review) header,
+	body:has(.screening) header {
+		height: 60px;
+		margin-bottom: 4px;
+	}
+	.review .row button {
+		font-size: 0.85rem;
+	}
+	.review .console output {
+		letter-spacing: 0;
+		font-size: 0.69rem;
+	}
+	.review .angles canvas {
+		max-height: 60px;
+	}
+	.reviewInfo .keys {
+		display: none;
+	}
+	.reviewInfo h1 {
+		font-size: 2rem;
+	}
+	.reviewInfo h1 br {
+		display: none;
+	}
+	.reviewInfo h1 br:after {
+		content: " ";
+	}
+	.review .coverage {
+		margin: 4px 0;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.review figure:not(.comparing) video + video {
+		transition: clip-path 0.36s cubic-bezier(0.2, 0.7, 0.22, 1);
+	}
+	.angles button {
+		transition:
+			border-color 0.25s,
+			background 0.25s;
+	}
+}
+progress[hidden] {
+	display: none;
+}
+.filmstrip input[type="range"] {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	appearance: none;
+	background: transparent;
+	pointer-events: none;
+	z-index: 1;
+}
+.filmstrip input::-webkit-slider-thumb {
+	appearance: none;
+	width: 18px;
+	height: 48px;
+	border-radius: 6px;
+	background: linear-gradient(90deg, #ffa371 42%, #43251a 42% 56%, #ffa371 56%);
+	cursor: ew-resize;
+	pointer-events: auto;
+}
+.filmstrip input::-moz-range-thumb {
+	width: 18px;
+	height: 48px;
+	border-radius: 6px;
+	background: #ffa371;
+	cursor: ew-resize;
+	pointer-events: auto;
+}
+.filmstrip input:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: -3px;
+	z-index: 2;
+}
+.filmstrip input:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 3px white;
+}
+.filmstrip {
+	min-height: 66px;
+}
+.filmstrip canvas {
+	min-height: 66px;
+}
+.filmstrip + .deck label {
+	font-size: 0.85rem;
+}
+.filmstrip + .deck strong {
+	color: #ff9d6d;
+	font-size: 0.88rem;
+}
+footer:has(button) {
+	max-width: min(94vw, 480px);
+	background: #211c18;
+	color: white;
+	padding: 22px;
+	border: 1px solid #a47556;
+	white-space: normal;
+	pointer-events: auto;
+}
+footer:has(button) p {
+	font-size: 0.94rem;
+	color: #e4d7cc;
+}
+.screening .editRail {
+	height: 48px;
+	margin: 10px 0 0;
+	gap: 2px;
+}
+.screening .editRail button {
+	width: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	margin: 0;
+	min-height: 44px;
+	border-radius: 6px;
+	border: 0;
+	background: #23554e;
+	color: #bdf8ed;
+	font-size: 0.78rem;
+	padding: 0;
+}
+.screening .editRail button[data-alt="true"] {
+	color: #ffd4bc;
+	background: #74391e;
+}
+.screening .editRail:after {
+	height: 56px;
+	pointer-events: none;
+}
+.screening .deck {
+	margin-top: 20px;
+}
+.screening #editSeek {
+	display: block;
+}
+.screening video {
+	aspect-ratio: 16 / 9;
+}
+.blueprint {
+	position: relative;
+	overflow: hidden;
+}
+.packet {
+	position: absolute;
+	top: -4px;
+	left: -4px;
+	width: 8px;
+	height: 8px;
+	background: #fff5e0;
+	box-shadow:
+		0 0 6px #ffa36d,
+		0 0 17px 4px #ff6713;
+	border-radius: 50%;
+	pointer-events: none;
+	opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.blueprint .node:nth-child(2)[aria-pressed="true"] svg {
+		animation: measure 0.66s alternate infinite;
+		transform-origin: center;
+	}
+	@keyframes measure {
+		0% {
+			transform: scaleY(0.68);
+		}
+		100% {
+			transform: scaleY(1.22);
+		}
+	}
+	.blueprint.paused .node[aria-pressed="true"]:after,
+	.blueprint.paused .node[aria-pressed="true"] :is(svg, path) {
+		animation-play-state: paused;
+	}
+}
+@media (max-width: 420px) {
+	dialog:has(.blueprint) .labActions {
+		display: grid;
+		grid-template-columns: 1fr 1.55fr;
+	}
+	dialog:has(.blueprint) .labActions button {
+		font-size: 0.8rem;
+		padding-inline: 3px;
+	}
+}
+.filmstrip .frames {
+	margin-inline: 18px;
+	position: relative;
+}
+.filmstrip input[type="range"] {
+	width: calc(100% - 18px);
+}
+.filmstrip #right {
+	left: 18px;
+}
+.route {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: #ffba91;
+	margin: 0 0 8px;
+	line-height: 1.3;
+	font-size: 0.95rem;
+}
+.route b + b:before {
+	content: "→";
+	margin-right: 8px;
+	color: #7ad8c9;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.route b {
+		animation: arrive 0.65s ease backwards;
+	}
+	@keyframes arrive {
+		from {
+			opacity: 0.25;
+			transform: translateX(-6px);
+			filter: blur(2px);
+		}
+	}
+	.blueprint.paused + .caption b {
+		animation-play-state: paused;
+	}
+}
+@media (max-width: 620px) {
+	.caption {
+		margin: 10px 0;
+	}
+	.caption output {
+		font-size: 0.64rem;
+	}
+	.caption p {
+		min-height: 0;
+		font-size: 0.84rem;
+	}
+	.route {
+		font-size: 0.78rem;
+		margin: 4px 0;
+		gap: 4px;
+		flex-wrap: wrap;
+	}
+	.route b + b:before {
+		margin-right: 4px;
+	}
+}
+@media (max-height: 760px) and (max-width: 620px) {
+	dialog:has(.blueprint) {
+		padding: 12px;
+	}
+	dialog:has(.blueprint) h2 {
+		margin: 6px 0 10px;
+		font-size: 1.65rem;
+	}
+	.blueprint {
+		gap: 18px 12%;
+		padding: 8px 3%;
+	}
+	.blueprint .node {
+		margin: 0;
+		gap: 2px;
+	}
+	.blueprint .node:nth-child(even):after {
+		width: 12px;
+	}
+}
+#again[hidden] {
+	display: none;
+}

@@ -20,6 +20,9 @@ try {
 		await p.locator("#position").press("ArrowRight");
 		await p.locator("#tech").focus();
 		await p.keyboard.press("Enter");
+		await p.click(".node:nth-child(3)");
+		assert.match(await p.innerText(".caption"), /DynamoDB/);
+		await p.click("#signal");
 		await p.waitForSelector("#replay:enabled");
 		await p.waitForSelector("#shift:visible");
 		await p.waitForFunction(
@@ -46,6 +49,7 @@ try {
 			() => document.querySelector("#split").value === "12",
 		);
 		await p.click("#inspect");
+		await p.click("#signal");
 		await p.waitForSelector("#replay:enabled");
 		await p.click("#watch");
 		await p.waitForSelector("#two:enabled");
@@ -60,6 +64,7 @@ try {
 	await p.route("**/garba-stage.mp4", (r) => r.abort());
 	await p.goto(url);
 	await p.click("#tech");
+	await p.click("#signal");
 	await p.getByText("Try again", { exact: true }).waitFor();
 	await p.unroute("**/garba-stage.mp4");
 	await p.click("#replay");
