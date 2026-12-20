@@ -16,3 +16,20 @@ test("Only signed hosts can create rooms and guest links cannot unlock host rout
 	assert.equal(permittedRoute("guest", room + "/delete"), false);
 	assert.equal(permittedRoute("host", room + "/../new"), false);
 });
+
+import { createLimiter } from "../infra/limits";
+
+test("Request and transfer bursts are bounded without blocking removal", () => {
+	const allow = createLimiter();
+	for (let i = 0; i < 5; i++) assert.ok(allow("sender", "new", 0));
+	assert.equal(allow("sender", "new", 1), false);
+	assert.ok(allow("second", "new", 1));
+	for (let i = 0; i < 24; i++) assert.ok(allow("sender", "room/upload", 1));
+	assert.equal(allow("sender", "room/upload", 1), false);
+	assert.ok(allow("sender", "room/play", 1));
+	assert.ok(allow("sender", "room/delete", 1));
+	assert.ok(allow("sender", "room/withdraw", 1));
+	for (let i = 0; i < 24; i++) assert.ok(allow(String(i), "new", 1));
+	assert.equal(allow("another", "new", 1), false);
+	assert.ok(allow("sender", "new", 600001));
+});

@@ -13,7 +13,9 @@ assert(
 );
 assert.deepEqual(
 	r.Media.Properties.CorsConfiguration.CorsRules[0].AllowedOrigins,
-	[origin],
+	process.env.AF_PHONE === "1"
+		? [origin, "https://afterframe-mumbai.vercel.app"]
+		: [origin],
 );
 assert(
 	Object.values(r.Media.Properties.PublicAccessBlockConfiguration).every(
@@ -68,6 +70,8 @@ try {
 	assert.equal((await post({})).status, 403);
 	assert.equal((await post({ origin: "https://example.org" })).status, 403);
 	assert.equal((await fetch(origin + "/loopback.json")).status, 404);
+	for (const path of ["concert-house.mp4", "garba-stage.mp4", "house.mp4"])
+		assert.equal((await fetch(origin + "/" + path)).status, 404);
 	assert.equal(
 		await (
 			await post({ origin, cookie: "secret", "x-origin-token": "bad" })

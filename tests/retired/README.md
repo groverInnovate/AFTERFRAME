@@ -1,0 +1,1 @@
+These browser scripts document the sample-led homepage at revision `2e60cb4`. They expect retired screens and local recordings. Current intake, comparison and sharing checks are in `../journey.mjs`, `../local.mjs`, `../tool.mjs`, `../studio.mjs` and `../recovery.mjs`. Keep sample footage outside the web build.

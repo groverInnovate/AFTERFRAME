@@ -336,6 +336,9 @@ if (local) {
 	delete parameters.LabHash;
 	r.Media.Properties.CorsConfiguration.CorsRules[0].AllowedOrigins = [
 		"http://127.0.0.1:4179",
+		...(process.env.AF_PHONE === "1"
+			? ["https://afterframe-mumbai.vercel.app"]
+			: []),
 	];
 }
 save("stack", {

@@ -1,4 +1,5 @@
 import { chromium, firefox, webkit } from "playwright";
+import { pair } from "./pair.mjs";
 
 for (const engine of [chromium, webkit, firefox]) {
 	let b;
@@ -6,7 +7,8 @@ for (const engine of [chromium, webkit, firefox]) {
 		b = await engine.launch();
 		const p = await b.newPage({ viewport: { width: 390, height: 844 } });
 		await p.goto(process.env.AF_URL || "http://localhost:4173");
-		await p.getByText("Try the demo").click({ timeout: 8000 });
+		p.setDefaultTimeout(10000);
+		await pair(p);
 		await p.waitForFunction(
 			() =>
 				document.querySelector("#two") ||

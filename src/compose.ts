@@ -1,10 +1,10 @@
 import {
 	AudioBufferSink,
-	AudioBufferSource,
 	BufferTarget,
 	CanvasSource,
 	canEncodeAudio,
 	canEncodeVideo,
+	EncodedAudioPacketSource,
 	Mp4OutputFormat,
 	Output,
 } from "mediabunny";
@@ -16,7 +16,7 @@ import {
 	quality,
 	type Shot,
 } from "./director";
-import { CanvasSink, open } from "./media";
+import { CanvasSink, open, writeAudio } from "./media";
 
 import { verifyAlignment } from "./signal";
 export type Source = {
@@ -301,7 +301,7 @@ export async function render(
 		codec: "avc",
 		bitrate: Math.max(3000000, width * height * 4),
 	});
-	const audio = new AudioBufferSource({ codec: "aac", bitrate: 128000 });
+	const audio = new EncodedAudioPacketSource("aac");
 	output.setMetadataTags({ creationTime: null });
 	output.addVideoTrack(video);
 	output.addAudioTrack(audio);
@@ -355,8 +355,7 @@ export async function render(
 		}
 		if (Math.abs(cursor - hi) > 1e-6) throw Error("Incomplete edit.");
 		video.close();
-		await audio.add(sound);
-		audio.close();
+		await writeAudio(audio, sound);
 		signal.throwIfAborted();
 		await output.finalize();
 		const bytes = output.target.buffer;

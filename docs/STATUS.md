@@ -1,4 +1,15 @@
-# Lab prototype
+# Public hackathon prototype
+
+The [live workspace](https://afterframe-mumbai.vercel.app) opens directly to video selection. The grandfather pitch is separate. Historical entries below describing sample footage, the technical view and local concert routes refer to earlier builds. The app no longer ships video files. See [operations and rollback](cloud.md).
+
+The original stays local. The browser plots sound as it reads the recording, then lets the host select the interval. The public Vercel bridge supports link and QR invitations with private per-room authorization in Mumbai. A guest searches selected recordings, reviews the encoded excerpt and separately grants saving or editing. The first editable arrival in an automatic request opens Studio. Additional arrivals are announced without overwriting the edit. Withdrawal stops the active edit at the next check.
+
+Verification on 20 December 2026 included 18 passing unit tests, type checking, production build, infrastructure assertions, offline trimming and composition, simulated expiry, intercepted QR and transfer checks, and visual inspection at mobile and desktop sizes. A live Chrome host with separate Chrome and WebKit touch guests passed matching one positive among two inputs, denial of host results to the guest, exactly one direct PUT and GET per run, automatic three-shot composition, withdrawal and deletion. Only generated clips were sent.
+
+A WebKit AAC priming packet initially started at −65.3 ms. Dropping whole padding packets before the selected sound brought the start to −44 ms and passed the unchanged 60 ms validator. The eight-second test ended at 8.02 s. Physical iPhone and Android export, independent event benchmarks, production privacy review and distributed quotas remain open.
+
+## Earlier milestones
+
 Phase 0 • empty isolated writable volume, Git initialized, Apple Silicon Mac, Chrome, no connected mobile device, AWS CLI absent. npm ci and npm run check are local gates. No billing. Next test keyboard reveal on 360px.
 
 Phase 1 after e8b748e • node tests/design.mjs and npm run check passed. Chrome 360×740, output/playwright. Fixed missing UTF-8 after first capture. Both sketches keep 324×259 visible. Choose named buttons (Tab twice, Enter) for one-tap selection and clear source, retain drag (Tab, End) for continuous comparison. Both reachable below footage. Comprehension untested. Next test guard frames at clip boundaries.

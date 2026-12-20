@@ -1,6 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { approval, request } from "../src/contract";
+import { createLimiter } from "./limits";
 
+declare const PUBLIC_PROTOTYPE: boolean;
+const allow = createLimiter();
 declare const AF_INDEX: string;
 declare const AF_GATE: string;
 const origin = "https://afterframe-mumbai.vercel.app";
@@ -65,7 +69,11 @@ export default async function handler(
 		if (!/^[a-z0-9]{10}$/.test(id) || !key.test(token) || !key.test(hostHash))
 			return end(503);
 		const cookie = h.cookie?.match(/(?:^|;\s*)__Host-af=([^;]+)/)?.[1] || "";
-		const access = role(token, cookie, Date.now());
+		// Public mode allows all clients to request routes. The Mumbai service
+		// always authenticates the distinct per-room owner, invitation, grant and receipt.
+		const access = PUBLIC_PROTOTYPE ? "host" : role(token, cookie, Date.now());
+		if (PUBLIC_PROTOTYPE && req.method === "GET")
+			return end(200, AF_INDEX, "text/html");
 		if (req.method === "GET")
 			return end(
 				200,
@@ -88,7 +96,27 @@ export default async function handler(
 			return end(403);
 		const raw =
 			typeof req.body === "string" ? req.body : JSON.stringify(req.body);
-		if (!raw || Buffer.byteLength(raw) > 1048576) return end(413);
+		if (!raw || Buffer.byteLength(raw) > (route === "new" ? 120000 : 2048))
+			return end(413);
+		if (PUBLIC_PROTOTYPE && route === "unlock") return end(403);
+		if (
+			route !== "unlock" &&
+			(!permittedRoute(access, route) ||
+				!/^Bearer [a-f0-9]{64}$/.test(h.authorization || ""))
+		)
+			return end(403);
+		if (!allow(String(h["x-real-ip"] || "unknown"), route)) {
+			res.setHeader("Retry-After", "600");
+			return end(429);
+		}
+		if (route === "new" && !request.safeParse(JSON.parse(raw)).success)
+			return end(400);
+		if (
+			route.endsWith("/approve") &&
+			!approval.safeParse(JSON.parse(raw)).success
+		)
+			return end(400);
+
 		const send = (path: string, auth: string, body: string) =>
 			fetch(
 				"https://" + id + ".execute-api.ap-south-1.amazonaws.com/v1/" + path,
@@ -142,11 +170,6 @@ export default async function handler(
 			);
 			return end(200);
 		}
-		if (
-			!permittedRoute(access, route) ||
-			!/^Bearer [a-f0-9]{64}$/.test(h.authorization || "")
-		)
-			return end(403);
 		const response = await send(route, h.authorization || "", raw);
 		return end(response.status, await response.text());
 	} catch {

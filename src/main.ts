@@ -799,6 +799,10 @@ async function api<T = unknown>(
 			body instanceof Blob ? await body.arrayBuffer() : JSON.stringify(body),
 		cache: "no-store",
 	});
+	if (res.status === 429)
+		throw Error(
+			"Request limit reached. Try again in 10 minutes or check on this device.",
+		);
 	if (res.status === 403)
 		throw Error("Link expired or unavailable. Ask for a fresh invitation.");
 	if (!res.ok && !(path.endsWith("/stage") && res.status === 409))
@@ -846,11 +850,11 @@ type Query = {
 const date = (ms: number) => new Date(ms).toLocaleString();
 const field = (id: string) => $<HTMLInputElement>(`#${id}`);
 function createRoom(clip: Clip, q: Float32Array) {
-	show(`<aside><em>Private request · ${cloud ? "AWS · Mumbai" : "Local lab"}</em><h1>Invite a guest</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
-<label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=1></label>
-<p>Ask to save and edit a matched excerpt. If a guest agrees, Studio opens with a suggested cut.</p><button id=createFilm class=primary>Create link &amp; request an edit</button>
-<hr><em>Other permissions</em>
-<label><input id=allow type=checkbox> Ask to save approved clips</label><label><input id=askEdit type=checkbox> Also ask to edit video and sound into a private MP4</label><button id=create>Create view-only link</button><a href="/">Cancel</a></aside>`);
+	show(`<aside class=requestForm><em>Private request · ${cloud ? "AWS · Mumbai" : "Local lab"}</em><h1>Invite a guest</h1><p>Anyone with this link can see your name, event and ${time(clip.length)} sound fingerprint. It may reveal recognizable audio.${relay ? " Vercel sends these details to AWS in Mumbai." : ""} Your video stays here.</p>
+<div class=requestFields><label>Display name<input id=name maxlength=60 placeholder="Your name"></label><label>Event<input id=alias maxlength=60 placeholder="Event name"></label><label>Hours to expiry<input id=hours type=number inputmode=numeric min=1 max=24 value=1></label></div>
+<p>If your guest allows saving and editing, Studio will open with a suggested cut.</p><button id=createFilm class=primary>Create link &amp; request an edit</button>
+<div class=alternate><em>Or choose permissions</em>
+<label><input id=allow type=checkbox> Ask to save approved clips</label><label><input id=askEdit type=checkbox> Also ask to edit video and sound into a private MP4</label><button id=create>Create view-only link</button></div><a href="/">Cancel</a></aside>`);
 	const custom = () => {
 		$("#create").textContent = field("allow").checked
 			? "Create custom link"
@@ -997,6 +1001,8 @@ function waiting(room: Room, file?: Blob) {
 	const box = $("#results");
 	let editingIds: string[] = [];
 	let notified = false;
+	let failures = 0;
+	const opened = Date.now();
 	let previous = "",
 		watch = "";
 	async function poll() {
@@ -1014,6 +1020,8 @@ function waiting(room: Room, file?: Blob) {
 				`${id}/results`,
 				owner,
 			);
+			if (!box.isConnected && !watch) return;
+			failures = 0;
 			if (box.isConnected) {
 				latency.textContent = Math.round(performance.now() - pollStart) + " ms";
 				if (closed) invitation.hidden = true;
@@ -1217,10 +1225,16 @@ function waiting(room: Room, file?: Blob) {
 				note("Edit closed because permission could not be verified.");
 				return;
 			}
+			failures++;
 			latency.textContent = "Retrying…";
 			note("Connection interrupted. Retrying…");
 		}
-		setTimeout(poll, 1800);
+		const interval = document.hidden
+			? 12000
+			: watch || Date.now() - opened < 120000
+				? 2200
+				: 5500;
+		setTimeout(poll, Math.min(30000, interval * 2 ** Math.min(failures, 4)));
 	}
 	void poll();
 }
@@ -1271,7 +1285,18 @@ function receive(id: string, key: string, q: Query) {
 			note("Encoding only the selected interval…");
 			v.pause();
 			try {
-				const blob = await cut(clip.file, clip.start, clip.start + length);
+				const blob = await cut(
+					clip.file,
+					clip.start,
+					clip.start + length,
+					(ratio) => {
+						if (v.isConnected)
+							$("#encode").textContent =
+								ratio === 1
+									? "Adding sound…"
+									: "Preparing preview · " + Math.floor(ratio * 100) + "%";
+					},
+				);
 				if (v.isConnected) consent(id, key, q, blob, shift, length);
 			} catch (e) {
 				if (!v.isConnected) return;
@@ -1305,7 +1330,7 @@ function consent(
 	length: number,
 ) {
 	show(
-		`<section><video playsinline loop controls></video></section><aside><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This exact clip includes first-channel audio. Private viewing until ${date(q.expires)}. ${q.edit ? "Editing is optional." : "No edited films."} A viewer can still copy playback. Withdrawal cannot recall downloads.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}${q.edit ? "<label><input type=checkbox id=editFilm> Allow the requester to combine this clip and sound with other angles and save a private MP4. This also allows saving the excerpt.</label>" : ""}<div class=trace><em>What leaves your phone</em><div>Original file<b>0 B</b></div><div>Preview with audio<b>${blob.size.toLocaleString()} B</b></div><div role=status id=transfer>Nothing uploaded</div></div><button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
+		`<section class=previewVideo><video playsinline loop controls></video></section><aside class=permissions><em>Final preview · MP4</em><h1>Share with <strong></strong>?</h1><p>This clip includes first-channel audio. Private viewing until ${date(q.expires)}. Viewers can copy playback. Withdrawal can’t recall saved copies.</p>${q.save ? "<label><input type=checkbox id=save> Allow saving this excerpt</label>" : ""}${q.edit ? "<label><input type=checkbox id=editFilm> Allow editing this video and sound into a private MP4. This includes saving the excerpt.</label>" : ""}<div class=trace><em>What leaves your phone</em>${relay ? "<small>Vercel relays request details. Your approved clip goes directly to private storage in Mumbai.</small>" : ""}<div>Original file<b>0 B</b></div><div>Preview with audio<b>${blob.size.toLocaleString()} B</b></div><div role=status id=transfer>Nothing uploaded</div></div><button class=primary id=approve>Share these ${Number(length.toFixed(2))} seconds</button><button id=keep>Keep private</button></aside>`,
 	);
 	$("strong").textContent = q.name;
 	$<HTMLVideoElement>("video").src = url(blob);

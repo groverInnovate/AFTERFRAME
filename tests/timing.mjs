@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { pair } from "./pair.mjs";
 
 const b = await chromium.launch({ channel: "chrome" });
 try {
@@ -8,7 +9,7 @@ try {
 		reducedMotion: "reduce",
 	});
 	await p.goto(process.env.AF_URL || "http://localhost:4173");
-	await p.click("#demo");
+	await pair(p, "fixtures/garba-");
 	await p.waitForFunction(
 		() =>
 			document.querySelectorAll("video").length === 2 &&
@@ -17,6 +18,7 @@ try {
 			),
 	);
 	await p.waitForSelector("#play");
+	await p.click("#play");
 	await p.waitForFunction(
 		() => document.querySelector("#play").textContent === "Pause",
 	);

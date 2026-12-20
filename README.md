@@ -1,5 +1,17 @@
 # AFTERFRAME
-Recover a blocked view by comparing sound. Lab prototype. Use owned test footage only.
+[Open AFTERFRAME](https://afterframe-mumbai.vercel.app) · Public hackathon prototype
+
+Find a second view of the same moment by matching sound across videos. You can start without an account. Your original stays on your device. Use recordings you have permission to process and share. Avoid sensitive footage during the prototype.
+
+## Try it across two devices
+
+1. On the computer, choose a video with clear sound. Mark 3–15 seconds around the moment. Select **Create a guest link**.
+2. Enter a display name and event. Choose **Create link & request an edit**. Keep this tab open. Show the private QR code or share the link directly with a guest. Anyone with the link can access the request details and sound fingerprint.
+3. On the guest phone, open the invitation in a browser and tap **Check my videos**. Choose up to ten candidate videos. Review the matched interval and prepare the exact MP4 preview. A match can be wrong, especially with repeated music.
+4. To enable Studio, the guest must allow editing before sharing. Saving alone permits no editing. Only the approved excerpt goes to private S3 in Mumbai. The host never receives the guest gallery.
+5. The first edit-approved arrival opens Studio automatically. Compare **Original** and **Suggested cut**, change shots or sound, update the preview and save an MP4. Save before going back to include more arrivals. A guest can withdraw from the receipt tab. The host can close uploads and delete the request. Downloads cannot be recalled.
+
+## Local development
 
 On Node 22.22.3, npm 10.9.8 and Python 3.12 with Google Chrome installed:
 
@@ -30,10 +42,7 @@ Run `npm run pitch` for the self-contained HTML presentation in `build/AFTERFRAM
 ## Try the built app
 After generating fixtures, run `npm run build && npm run demo` and open http://localhost:4173. Use the Vite preview process for its memory service. Static files alone cannot accept requests.
 
-1. Watch the muted reveal, drag the divider and try **Audio · Original** to switch microphones. With reduced motion, start from the paused comparison. Choose **How it works → Synchronize recordings** to measure the offset and compare both tracks. **Technical view** opens the animated architecture. **Try the demo** opens the camera player.
-2. For local search, choose **Open Studio → Choose a recording** and open public/house.mp4. Leave 1–9 seconds selected. Check on this device with public/guard.mp4 (negative), then public/stage.mp4.
-3. For sharing, reopen the host file, choose **What will be shared?**, add a test name and event, optionally request saving and create a link. Use **Open guest view** for a separate tab without the host session, or paste the invitation into another Chrome profile on this computer. On a shared HTTPS deployment the host can reveal a guest QR code generated locally. Anyone who sees it can use it. Use only generated files. Never tunnel or expose the dev server.
-4. Check stage.mp4, inspect the encoded loop, optionally allow saving and approve. Open the approved view in the first tab. Withdraw in the guest tab, then delete in the host tab. Keep both tabs open. Refreshing the host tab requires reselecting the file. Closing a tab can lose its receipt. Stopping the server clears every room.
+For an offline comparison select `public/house.mp4`, keep the central eight seconds and choose **Check on this device**. Select `public/guard.mp4` and `public/stage.mp4`. The first is a negative control. For a local invitation use **Open guest view**. A localhost invitation works only on this computer. Generated and licensed videos stay outside published builds.
 
 ## Checks
 With dev on 5173 run `npm run test:integration`, `npm run test:privacy` and `npm run test:e2e`. With preview on 4173 run `AF_URL=http://localhost:4173 npm run test:e2e`, `node tests/timing.mjs`, and `node tests/record.mjs` for a silent viewport recording in build/walkthrough.webm. For optional compatibility probes install Playwright browsers with `npx playwright install chromium firefox webkit` then run `node tests/matrix.mjs`. New captures go to test-results. Reviewed snapshots are in output/playwright.
@@ -43,7 +52,7 @@ With dev on 5173 run `npm run test:integration`, `npm run test:privacy` and `npm
 After building, run `npm run test:expiry` for an isolated two-profile test with a simulated server clock.
 
 ## Phones and cloud development
-On trusted HTTPS, open the lab URL in Chrome for Android or Safari on iPhone and use **Test this device with sample footage**. The check uses a bundled clip and does not submit it. Where supported, use Add to Home Screen. Keep private links and receipt tabs in the same browser. A localhost link points to the phone itself. There is no Android APK or signed iOS build.
+Use the HTTPS link above and keep your invitation and receipt in the same browser. Recent browsers with H.264 and AAC encoding are required for guest export. Use short SDR recordings with sound. Incompatible devices may match but fail to encode. In that case move the permitted recordings to desktop Chrome for on-device comparison. There is no signed native app.
 
 With the dev server open, run `npm run test:internet` for the [external performance test](docs/internet-test.md). `npm run test:device` uses desktop Chrome and Playwright WebKit. `npm run test:cloud` intercepts HTTP locally. `npm run test:infra` packages Lambda code and checks templates offline. See [AWS operations](docs/cloud.md) before deployment.
 
@@ -51,10 +60,8 @@ With the dev server open, run `npm run test:internet` for the [external performa
 Use `npm run test:mobile` in the active Python environment with the development server running to generate format variants, exercise cancellation, and inspect partial coverage. It requires Chrome with HEVC decoding. The inputs are synthetic. Use `npm run bench:field` for the offline scoring smoke test or see [the field protocol](docs/validation.md) for a private manifest. The larger field target is still open.
 
 ## Recover a moment
-With the development server running, open [the eight-second recovery demo](http://localhost:5173/#recover) in desktop Chrome. Use **Original** and **Suggested cut** to check the same instant. Expand **Find a moment** and search for “when was the camera blocked?” Add your own private notes to find people or events by the words you supply. Pick a camera lock or a different microphone, then **Update preview** and **Save MP4**. The default example uses a [licensed festival recording](https://commons.wikimedia.org/wiki/File:Garba_dance_during_Navaratri_festival_in_Mehsana_Gujarat_India.ogv) with simulated obstruction and timing difference.
-
-For your own permitted footage, select an original, choose the interval, check videos on this device, confirm editing rights and select **Recover this moment**. For collaboration, the host must ask for editing and each guest must separately approve it. Try only synthetic clips in the development room. See [recovery design and limits](docs/recovery.md).
+For local use, confirm editing rights and select **Recover this moment**. Studio can recommend keeping the original when a switch would not improve the shot. Use the camera selector to override the suggestion. See [recovery design and limits](docs/recovery.md). The [licensed festival pair](https://commons.wikimedia.org/wiki/File:Garba_dance_during_Navaratri_festival_in_Mehsana_Gujarat_India.ogv) with a simulated obstruction remains an offline regression fixture.
 
 The filmstrip follows the current render. Choose a landscape, portrait or square MP4, then update the preview before saving. Fit preserves the full picture with bars where needed. Center crop fills the frame and can cut off faces near the edges. Higher output resolution cannot restore detail missing from a recording. Changes, cue labels and edit history stay in memory for this session.
 
-With the development server running, `node tests/story.mjs` exercises matching, playback, reduced motion, technical view and retries. `node tests/journey.mjs` exercises the camera player and zoomable selection. `npm run test:studio` checks decoded output and offline interactions. `npm run test:group` checks editing permissions and withdrawal across three browser profiles.
+Run `node tests/journey.mjs` for responsive intake, zoom and selection. Run `node tests/tool.mjs` for synthetic multi-device recovery and `node tests/encoder.mjs` for WebKit and Chrome AAC timing. Install the Playwright WebKit browser first. `npm run test:studio` checks decoded output and offline interactions. `npm run test:group` checks editing permissions and withdrawal across three browser profiles. The former embedded stories and concert review are retired from the workspace.

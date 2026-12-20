@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { pair } from "./pair.mjs";
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -10,21 +11,22 @@ try {
 			configurable: true,
 		});
 	});
-	await p.goto("http://localhost:5173");
-	await p.click("#demo");
-	await p.waitForFunction(
-		() =>
-			document.querySelector("#two") ||
-			document.querySelector("footer").textContent.includes("Error"),
-		null,
-		{ timeout: 7000 },
-	);
+	await p.goto(process.env.AF_URL || "http://localhost:5173");
+	await pair(p);
 	assert.equal(await p.locator("#two").count(), 1);
-	await p.reload();
-	await p.click("#device");
-	await p.getByText(/Device check incomplete/).waitFor({ timeout: 5000 });
+	const blocked = await p.evaluate(async () => {
+		const { cut } = await import("/src/media.ts");
+		const file = await (await fetch("/stage.mp4")).blob();
+		try {
+			await cut(file, 1, 5);
+			return false;
+		} catch (error) {
+			return /Exact audio export/.test(error.message);
+		}
+	});
+	assert.equal(blocked, true);
 	console.log(
-		"Sample aligned without AudioDecoder. Unsupported sharing blocked.",
+		"Short local audio matched without AudioDecoder. Exact export blocked.",
 	);
 } finally {
 	await browser.close();

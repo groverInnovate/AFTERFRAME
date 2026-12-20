@@ -12,7 +12,7 @@ try {
 		const errors = [];
 		p.on("pageerror", (e) => errors.push(e.message));
 		p.setDefaultTimeout(11000);
-		await p.goto(process.env.AF_URL || "http://localhost:5189");
+		await p.goto(process.env.AF_URL || "http://localhost:5173");
 		const snap = async (tag) => {
 			await p.screenshot({
 				animations: "disabled",

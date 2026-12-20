@@ -8,8 +8,11 @@ import {
 	CanvasSource,
 	canEncodeAudio,
 	canEncodeVideo,
+	EncodedAudioPacketSource,
+	type EncodedPacket,
 	Input,
 	Mp4OutputFormat,
+	NullTarget,
 	Output,
 } from "mediabunny";
 export function open(file: Blob) {
@@ -130,7 +133,57 @@ export async function read(
 		input.dispose();
 	}
 }
-export async function cut(file: Blob, start: number, end: number) {
+// Some WebKit AAC encoders emit several whole priming packets before t=0.
+// Retain the packet spanning zero plus one decoder warm-up packet when it
+// fits. Never shift the timeline or include samples from outside the trim.
+export async function writeAudio(
+	track: EncodedAudioPacketSource,
+	buffer: AudioBuffer,
+) {
+	const packets: EncodedPacket[] = [];
+	let config: EncodedAudioChunkMetadata | undefined;
+	const encoder = new AudioBufferSource({
+		codec: "aac",
+		bitrate: 128000,
+		onEncodedPacket(packet, meta) {
+			if (meta?.decoderConfig) config = meta;
+			packets.push(packet);
+		},
+	});
+	const job = new Output({
+		format: new Mp4OutputFormat(),
+		target: new NullTarget(),
+	});
+	job.addAudioTrack(encoder);
+	await job.start();
+	try {
+		await encoder.add(buffer);
+		encoder.close();
+		await job.finalize();
+	} finally {
+		if (job.state === "started") await job.cancel();
+	}
+	let first = 0;
+	while (
+		first + 1 < packets.length &&
+		packets[first].timestamp <= -0.055 &&
+		packets[first + 1].timestamp <= 0
+	)
+		first++;
+	if (!packets.length || Math.abs(packets[first].timestamp) >= 0.06)
+		throw Error("Cannot verify audio timing in this browser.");
+	for (let i = first; i < packets.length; i++) {
+		if (packets[i].timestamp >= buffer.duration) break;
+		await track.add(packets[i], i === first ? config : undefined);
+	}
+	track.close();
+}
+export async function cut(
+	file: Blob,
+	start: number,
+	end: number,
+	progress?: (value: number) => void,
+) {
 	if (!(start >= 0 && end - start >= 3 && end - start <= 15.000001))
 		throw Error("Select 3–15 seconds.");
 	const input = open(file);
@@ -168,7 +221,7 @@ export async function cut(file: Blob, start: number, end: number) {
 			target: new BufferTarget(),
 		});
 		const v = new CanvasSource(canvas, { codec: "avc", bitrate: 4000000 });
-		const a = new AudioBufferSource({ codec: "aac", bitrate: 128000 });
+		const a = new EncodedAudioPacketSource("aac");
 		output.setMetadataTags({ creationTime: null });
 		output.addVideoTrack(v);
 		output.addAudioTrack(a);
@@ -186,9 +239,12 @@ export async function cut(file: Blob, start: number, end: number) {
 					Math.min(frame.duration, end - frame.timestamp),
 				);
 				frames++;
+				if (frames % 4 === 0)
+					progress?.((frame.timestamp - start) / (end - start));
 			}
 			if (!frames) throw Error("Missing video frames");
 			v.close();
+			progress?.(1);
 			const clip = new AudioBuffer({
 				sampleRate: rate,
 				length: Math.floor((end - start) * rate),
@@ -209,8 +265,7 @@ export async function cut(file: Blob, start: number, end: number) {
 				}
 			}
 			if (copied < samples.length * 0.98) throw Error("Incomplete soundtrack");
-			await a.add(clip);
-			a.close();
+			await writeAudio(a, clip);
 			await output.finalize();
 			const bytes = output.target.buffer;
 			if (!bytes || bytes.byteLength > 30 * 1024 * 1024)

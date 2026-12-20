@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { pair } from "./pair.mjs";
 
 const b = await chromium.launch({ channel: "chrome" });
 const size = { width: 390, height: 844 };
@@ -8,9 +9,9 @@ const p = await b.newPage({
 });
 try {
 	p.setDefaultTimeout(8000);
-	await p.goto("http://localhost:4173");
+	await p.goto(process.env.AF_URL || "http://localhost:4173");
 	await p.waitForTimeout(1200);
-	await p.click("#demo");
+	await pair(p, "fixtures/garba-");
 	await p.waitForSelector("#two:enabled");
 	await p.waitForTimeout(700);
 	const f = await p.locator("figure").boundingBox();
