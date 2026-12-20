@@ -32,6 +32,7 @@ function launchStudio(
 }
 let releaseStory: (() => void) | undefined;
 function show(html: string) {
+	main.onkeydown = null;
 	releaseStory?.();
 	releaseStory = undefined;
 	releaseEdit?.();
@@ -90,20 +91,32 @@ type Clip = { file: Blob; start: number; length: number };
 type Hit = { offsetUs: number; score: number; decision: string };
 const time = (n: number) => `${n.toFixed(2)} s`;
 async function sampleMatch(recover: boolean) {
-	note("Checking the sample soundtrack…");
+	const stage = (n: number, text: string) => {
+		const foot = $("footer");
+		foot.textContent = text;
+		const bar = document.createElement("progress");
+		bar.max = 3;
+		bar.value = n;
+		bar.setAttribute("aria-label", text);
+		foot.append(bar);
+	};
+	stage(0, "Loading the festival clips…");
 	const [file, other] = await Promise.all(
 		["house", "stage"].map(async (n) =>
 			(await fetch(`/garba-${n}.mp4`)).blob(),
 		),
 	);
+	stage(1, "Reading the original soundtrack…");
 	const query = await processSound<Float32Array>(
 		(await read(file)).pcm.slice(8000, 72000),
 	);
+	stage(2, "Matching eight seconds by sound…");
 	const hit = await processSound<Hit>((await read(other)).pcm, query);
 	if (hit.decision !== "candidate") throw Error("Sample could not align.");
 	const original = { file, start: 1, length: 8 },
 		alternate = { file: other, start: hit.offsetUs / 1e6, length: 8 };
-	const compare = () => player(original, alternate, true);
+	const compare = () =>
+		player(original, alternate, true, undefined, 0, undefined, recover ? 4 : 0);
 	if (recover)
 		launchStudio(
 			[
@@ -114,6 +127,25 @@ async function sampleMatch(recover: boolean) {
 			true,
 		);
 	else compare();
+}
+function problem(title: string, help: string, control: string) {
+	note();
+	const foot = $("footer");
+	foot.innerHTML =
+		"<strong></strong><p></p><div class=row><button class=primary></button><button>Dismiss</button></div>";
+	$("footer strong").textContent = title;
+	$("footer p").textContent = help;
+	const [retry, dismiss] = foot.querySelectorAll("button");
+	retry.textContent = control === "#host" ? "Choose another" : "Try again";
+	retry.onclick = () => {
+		note();
+		$(control).click();
+	};
+	dismiss.onclick = () => {
+		note();
+		$(control).focus();
+	};
+	retry.focus();
 }
 function home() {
 	show(story);
@@ -139,6 +171,13 @@ function home() {
 			note("Reading sound locally…");
 			const data = await read(file);
 			edit(file, data);
+		} catch (e) {
+			problem(
+				"We couldn’t read that recording.",
+				(e instanceof Error ? e.message + " " : "") +
+					"Choose a local file with clear sound, between 3 seconds and 5 minutes long.",
+				"#host",
+			);
 		} finally {
 			if (document.querySelector("#host")) busy(false);
 		}
@@ -183,6 +222,12 @@ function home() {
 		busy(true);
 		try {
 			await sampleMatch(false);
+		} catch {
+			problem(
+				"The demo couldn’t load.",
+				"Check your connection and retry, or try a browser that supports H.264 and AAC.",
+				"#demo",
+			);
 		} finally {
 			if (document.querySelector("#host")) busy(false);
 		}
@@ -192,19 +237,23 @@ function edit(
 	file: Blob,
 	{ duration, pcm }: { duration: number; pcm: Float32Array },
 ) {
-	show(`<section><video playsinline controls></video><div class=filmstrip><canvas aria-hidden=true width=720 height=128></canvas></div>
-<label>In <output id=a></output><input type=range id=left min=0 step=.01></label>
-<label>Out <output id=b></output><input type=range id=right min=3 step=.01></label></section>
+	show(`<section><video playsinline controls></video><div class=filmstrip><div class=frames><canvas aria-hidden=true width=720 height=128></canvas></div>
+<input aria-label="In" type=range id=left min=0 step=.01>
+<input aria-label="Out" type=range id=right min=3 step=.01></div>
+<div class=deck><label for=left>In <output id=a></output></label><strong id=length></strong><label for=right>Out <output id=b></output></label></div></section>
 <aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Choose 3–15 seconds with distinctive sound.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
 	const video = $<HTMLVideoElement>("video");
 	video.src = url(file);
 	const l = $<HTMLInputElement>("#left"),
 		r = $<HTMLInputElement>("#right");
-	l.max = String(duration - 3);
+	l.max = String(duration);
+	r.min = "0";
 	r.max = String(duration);
 	l.value = String(Math.max(0, (duration - 8) / 2));
 	r.value = String(Math.min(duration, +l.value + 8));
 	function update(left: boolean) {
+		l.value = String(Math.min(+l.value, duration - 3));
+		r.value = String(Math.max(+r.value, 3));
 		if (left)
 			r.value = String(
 				Math.max(+l.value + 3, Math.min(+l.value + 15, +r.value)),
@@ -213,11 +262,12 @@ function edit(
 			l.value = String(
 				Math.max(+r.value - 15, Math.min(+r.value - 3, +l.value)),
 			);
-		const strip = $(".filmstrip");
+		const strip = $(".filmstrip .frames");
 		strip.style.setProperty("--in", `${(100 * +l.value) / duration}%`);
 		strip.style.setProperty("--out", `${100 - (100 * +r.value) / duration}%`);
 		l.setAttribute("aria-valuetext", time(+l.value));
 		r.setAttribute("aria-valuetext", time(+r.value));
+		$("#length").textContent = time(+r.value - +l.value);
 		$("#a").textContent = time(+l.value);
 		$("#b").textContent = time(+r.value);
 		video.currentTime = left ? +l.value : +r.value;
@@ -314,7 +364,7 @@ function scan(
 			cancel = false;
 		const hits: { file: File; hit: Hit; duration: number }[] = [];
 		$("#progress").innerHTML =
-			"<p id=scanCount></p><div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
+			"<progress id=batch aria-label='Videos checked'></progress><p id=scanCount></p><div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
 		click("#pause", () => {
 			paused = !paused;
 			$("#pause").textContent = paused ? "Resume" : "Pause";
@@ -331,6 +381,8 @@ function scan(
 			while (paused && !cancel && input.isConnected)
 				await new Promise((r) => setTimeout(r, 100));
 			if (cancel || !input.isConnected) return;
+			$<HTMLProgressElement>("#batch").max = files.length;
+			$<HTMLProgressElement>("#batch").value = i;
 			note(`Checking ${i + 1} of ${files.length}`);
 			$("#scanCount").textContent =
 				`Video ${i + 1} of ${files.length} · ${hits.length} possible matches`;
@@ -405,7 +457,17 @@ function player(
 		b.start + Math.max(0, Math.min(b.length, t - span.shift));
 	const label = sample ? "Stage" : `Angle ${camera}`;
 	show(
-		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output aria-live=off></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>${sample ? "Choose Stage to see what was behind the obstruction. Press Play to hear the original recording." : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>${sample ? credit : ""}<div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
+		`<section class="review" tabindex="-1">
+<div class=deck><em>${sample ? "Garba · Mehsana" : "Synchronized views"}</em><button id=dim aria-pressed=false>Dim lights</button></div>
+<figure><video playsinline></video><video playsinline muted></video><strong id=scene role=status>Original</strong></figure>
+<input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}">
+<div class="row console"><button id=play aria-keyshortcuts="Space">Play</button><output aria-live=off></output><button id=sound>Audio · Original</button></div>
+<div class="row angles"><button id=one aria-keyshortcuts="1"><canvas aria-hidden=true width=144 height=82></canvas>Original</button><button id=two aria-keyshortcuts="2"><canvas aria-hidden=true width=144 height=82></canvas>${label}</button></div>
+<div class=take></div></section>
+<aside class=reviewInfo><em>${sample ? "Eight seconds" : "Local review"}　/　Matched audio</em><h1>${sample ? "One dance. <br>Two views." : "Same beat. <br>Another view."}</h1><p id=angleHelp>${sample ? "Watch the picture change while the music keeps playing. Switch views or drag across the film to compare." : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>
+${sample ? "<button id=again>Replay the recovery</button>" : ""}
+<a id=restart href="/">${sample ? "Find my own moment" : "Start over"}</a>
+<p class=keys>Space to play or pause · 1 and 2 to switch views</p>${sample ? credit : ""}</aside>`,
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
@@ -414,18 +476,18 @@ function player(
 		action.className = "primary";
 		action.id = "recover";
 		action.textContent = "Recover this moment";
-		const before = $("aside a");
+		const before = $(".take");
 		if (!sample) {
 			const consent = document.createElement("label");
 			consent.innerHTML =
 				'<input type=checkbox id="ownEdit"> I can edit all selected recordings and their sound.';
-			before.before(consent);
+			before.append(consent);
 			action.disabled = true;
 			field("ownEdit").onchange = () => {
 				action.disabled = !field("ownEdit").checked;
 			};
 		}
-		before.before(action);
+		before.append(action);
 		click("#recover", () => {
 			if (!sample && !field("ownEdit").checked) return;
 			const at = Number(range.value);
@@ -465,7 +527,62 @@ function player(
 		sample,
 		camera - index,
 	);
+	let guided = sample && initial === 0;
 	let active = false;
+	const scene = $("#scene");
+	const cards = document.querySelectorAll<HTMLCanvasElement>(".angles canvas");
+	let last = -1;
+	function preview(t: number) {
+		if (!active) cards[1].getContext("2d")?.clearRect(0, 0, 144, 82);
+		if (Math.abs(last - t) < 0.09) return;
+		last = t;
+		[v, w].forEach((video, i) => {
+			if (video.readyState >= 2 && !video.seeking && (!i || active))
+				cards[i].getContext("2d")?.drawImage(video, 0, 0, 144, 82);
+		});
+	}
+	const still = () => {
+		if (v.isConnected) {
+			last = -1;
+			preview(+range.value);
+		}
+	};
+	v.onseeked = v.onloadeddata = still;
+	v.onerror = () => {
+		if (!v.isConnected) return;
+		pause();
+		scene.textContent = "Original unavailable";
+		$("#angleHelp").textContent =
+			"This browser couldn’t play the original. Try a locally saved H.264 video with AAC sound.";
+		field("play").disabled = true;
+		const again = document.getElementById("again");
+		if (again) again.hidden = true;
+	};
+	click("#dim", () =>
+		$("#dim").setAttribute(
+			"aria-pressed",
+			String($(".review").classList.toggle("dim")),
+		),
+	);
+	main.onkeydown = (e) => {
+		if (
+			!v.isConnected ||
+			e.altKey ||
+			e.ctrlKey ||
+			e.metaKey ||
+			e.repeat ||
+			(e.target as HTMLElement).matches("input,select,textarea") ||
+			(e.key === " " && (e.target as HTMLElement).matches("button,a"))
+		)
+			return;
+		const id = (
+			{ " ": "play", "1": "one", "2": "two" } as Record<string, string>
+		)[e.key];
+		if (id) {
+			e.preventDefault();
+			$("#" + id).click();
+		}
+	};
 	function availability(t: number) {
 		const next = covers(span, t) && !w.error;
 		if (active !== next) {
@@ -474,7 +591,7 @@ function player(
 				w.pause();
 				v.muted = false;
 				w.muted = true;
-				$("#sound").textContent = "Sound 1";
+				$("#sound").textContent = "Audio · Original";
 				reveal(0);
 			} else {
 				w.currentTime = relative(t);
@@ -492,12 +609,29 @@ function player(
 	}
 	function renderTime(t: number) {
 		cursor(t);
+		preview(t);
+		if (guided && !w.error) {
+			const clear = t >= 3.4;
+			if (
+				clear &&
+				!field("two").disabled &&
+				$("#two").getAttribute("aria-pressed") !== "true"
+			)
+				reveal(100);
+			const line =
+				clear && $("#two").getAttribute("aria-pressed") === "true"
+					? "Recovered · Original audio"
+					: t >= 2.45
+						? "View blocked · Audio continues"
+						: "Original · Garba";
+			if (scene.textContent !== line) scene.textContent = line;
+		}
 		range.value = String(t);
 		range.setAttribute("aria-valuetext", time(t));
 		$("output").textContent = time(t);
 	}
-	v.src = `${sample ? "/garba-house.mp4" : url(a.file)}#t=${a.start + initial}`;
-	w.src = `${sample ? "/garba-stage.mp4" : url(b.file)}#t=${relative(initial)}`;
+	v.src = `${url(a.file)}#t=${a.start + initial}`;
+	w.src = `${url(b.file)}#t=${relative(initial)}`;
 	v.onloadedmetadata = () => {
 		v.currentTime = a.start + Number(range.value);
 	};
@@ -521,6 +655,8 @@ function player(
 			return;
 		}
 		note();
+		if (!guided)
+			scene.textContent = n === 0 ? "Original" : n === 100 ? label : "Compare";
 		$("figure").style.setProperty("--wipe", `${n}%`);
 		$("figure").classList.toggle("comparing", n > 0 && n < 100);
 		w.style.clipPath = `inset(0 ${100 - n}% 0 0)`;
@@ -530,27 +666,40 @@ function player(
 	reveal(0);
 	field("two").disabled = true;
 	w.onseeked = w.onloadeddata = () => {
-		if (w.isConnected) availability(+range.value);
+		if (w.isConnected) {
+			availability(+range.value);
+			still();
+		}
 	};
 	w.onerror = () => {
 		if (!w.isConnected) return;
 		active = false;
+		guided = false;
 		pause();
 		w.muted = true;
 		v.muted = false;
 		reveal(0);
 		field("two").disabled = field("sound").disabled = true;
-		$("#sound").textContent = "Sound 1";
+		$("#sound").textContent = "Audio · Original";
 		f.onpointerdown = f.onpointermove = null;
 		$("aside h1").textContent = "Original view";
 		$("#angleHelp").textContent =
 			"Second view unavailable. You can still play the original recording.";
 	};
 
-	click("#one", () => reveal(0));
-	click("#two", () => reveal(100));
+	click("#one", () => {
+		guided = false;
+		reveal(0);
+	});
+	click("#two", () => {
+		guided = false;
+		reveal(100);
+	});
 	const f = $("figure");
-	f.onpointerdown = (e) => f.setPointerCapture(e.pointerId);
+	f.onpointerdown = (e) => {
+		guided = false;
+		f.setPointerCapture(e.pointerId);
+	};
 	f.onpointermove = (e) => {
 		if (f.hasPointerCapture(e.pointerId))
 			reveal(
@@ -564,7 +713,14 @@ function player(
 				),
 			);
 	};
-	range.oninput = () => seek(+range.value);
+	range.oninput = () => {
+		if (v.paused) $("#play").textContent = "Play";
+		guided = false;
+		seek(+range.value);
+		reveal(
+			$("#two").getAttribute("aria-pressed") === "true" && active ? 100 : 0,
+		);
+	};
 	function pause() {
 		v.pause();
 		w.pause();
@@ -572,6 +728,7 @@ function player(
 	}
 	click("#play", async () => {
 		if (!v.paused) return pause();
+		if ($("#play").textContent === "Replay") return replay();
 		const originalOnly = !active || Boolean(w.error);
 		note();
 		try {
@@ -586,25 +743,59 @@ function player(
 		}
 	});
 	click("#sound", () => {
+		guided = false;
+		scene.textContent =
+			$("#two").getAttribute("aria-pressed") === "true" ? label : "Original";
 		v.muted = !v.muted;
 		w.muted = !v.muted;
-		$("#sound").textContent = v.muted ? `Sound ${camera}` : "Sound 1";
+		$("#sound").textContent = v.muted ? `Audio · ${label}` : "Audio · Original";
 	});
+	function replay() {
+		pause();
+		guided = !w.error;
+		v.muted = false;
+		w.muted = true;
+		$("#sound").textContent = "Audio · Original";
+		reveal(0);
+		seek(0);
+		if (w.error) $("#play").click();
+		else ready();
+	}
+	if (sample) click("#again", replay);
+	function finish() {
+		pause();
+		if (guided) {
+			guided = false;
+			scene.textContent =
+				$("#two").getAttribute("aria-pressed") === "true"
+					? "Moment recovered"
+					: "Original";
+			$("#play").textContent = "Replay";
+			return;
+		}
+		seek(0);
+	}
+	function ready() {
+		if (!v.isConnected || !guided || w.error) return;
+		if (v.readyState >= 2 && w.readyState >= 2 && !w.seeking && !v.seeking) {
+			$("#play").click();
+			return;
+		}
+		if (!v.error) requestAnimationFrame(ready);
+	}
+	if (guided) ready();
 	function tick() {
 		if (!v.isConnected) return;
-		if (v.ended) {
-			pause();
-			seek(0);
-		}
-		if (!v.paused) {
+		if (v.ended && $("#play").textContent !== "Replay") finish();
+		if (!v.paused && !v.seeking) {
 			const t = Math.max(0, v.currentTime - a.start);
 			availability(t);
 			if (t >= a.length - 0.02) {
-				pause();
-				seek(0);
+				finish();
 			} else if (
 				v.readyState < 2 ||
 				(active &&
+					!w.seeking &&
 					w.readyState < 2 &&
 					$("#one").getAttribute("aria-pressed") !== "true")
 			) {

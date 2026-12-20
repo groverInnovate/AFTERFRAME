@@ -9,7 +9,7 @@ try {
 	await page.click("#demo");
 	await page.click("#two");
 	await page.click("#sound");
-	await page.click("#play");
+	if ((await page.innerText("#play")) === "Play") await page.click("#play");
 	await page.waitForFunction(
 		() => document.querySelector("#play").textContent === "Pause",
 	);

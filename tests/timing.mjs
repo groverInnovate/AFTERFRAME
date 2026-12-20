@@ -16,7 +16,7 @@ try {
 				(v) => v.readyState >= 3 && !v.seeking,
 			),
 	);
-	await p.click("#play");
+	await p.waitForSelector("#play");
 	await p.waitForFunction(
 		() => document.querySelector("#play").textContent === "Pause",
 	);

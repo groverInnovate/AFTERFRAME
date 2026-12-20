@@ -15,7 +15,10 @@ export function studio(
 	root.innerHTML = `<section class="screening">
  <div class="row"><button id="before" aria-pressed="false">Original</button><button id="after" aria-pressed="true">Suggested cut</button></div>
  <video playsinline controls preload="auto" aria-label="Recovery preview"></video>
- <div class="editRail" aria-hidden="true"></div>
+ <div class=deck><em>Picture</em><output id=cutTime></output></div>
+ <div class="editRail" aria-label="Jump to a shot" role=group></div>
+ <input id=editSeek type=range min=0 value=0 step=.01 aria-label="Edit playhead">
+ <progress aria-label="Rendering" id=renderProgress hidden></progress>
  <div class="editStatus" role="status">Checking camera coverage…</div>
  <div class="row"><button id="leave">Back</button><button id="saveFilm" disabled>Save MP4</button></div>
  </section>
@@ -81,7 +84,15 @@ export function studio(
 		button("#before").setAttribute("aria-pressed", String(before));
 		button("#after").setAttribute("aria-pressed", String(!before));
 	}
+	const scrub = get<HTMLInputElement>("#editSeek");
+	const meter = get<HTMLProgressElement>("#renderProgress");
+	scrub.disabled = true;
+	scrub.oninput = () => jump(+scrub.value);
 	video.ontimeupdate = () => {
+		if (!video.isConnected) return;
+		scrub.value = String(playhead());
+		get("#cutTime").textContent =
+			seconds(playhead()) + " / " + seconds(hi) + " s";
 		if (
 			original &&
 			(video.currentTime > sources[0].start + hi ||
@@ -302,6 +313,8 @@ export function studio(
 				if (!(from >= 0 && to <= sources[0].length && to - from >= 1.5))
 					throw Error("Choose at least 1.5 seconds inside the original.");
 				const shots = choices();
+				meter.hidden = false;
+				meter.value = 0;
 				status.textContent = "Rendering on this device…";
 				const out = await render(
 					sources,
@@ -310,6 +323,7 @@ export function studio(
 					state.mic,
 					signal,
 					(x) => {
+						meter.value = x;
 						status.textContent = `Rendering · ${Math.round(x * 100)}%`;
 					},
 					from,
@@ -339,12 +353,25 @@ export function studio(
 					false,
 					focus < 0 ? lo : Math.min(hi - 0.04, ((focus + end) / 2) * step),
 				);
+				scrub.disabled = false;
+				scrub.min = String(lo);
+				scrub.max = String(hi);
 				rail.replaceChildren();
 				for (const shot of shots) {
 					const duration =
 						Math.min(hi, shot.to * step) - Math.max(lo, shot.from * step);
 					if (duration <= 0) continue;
-					const bar = document.createElement("div");
+					const bar = document.createElement("button");
+					const at = Math.max(lo, shot.from * step);
+					bar.textContent = sources[shot.camera].name;
+					bar.title = bar.ariaLabel =
+						bar.textContent +
+						" · " +
+						seconds(at) +
+						" to " +
+						seconds(at + duration) +
+						" seconds";
+					bar.onclick = () => switchView(false, at);
 					bar.style.flex = String(duration);
 					bar.dataset.alt = String(shot.camera !== 0);
 					rail.append(bar);
@@ -356,6 +383,7 @@ export function studio(
 					status.textContent =
 						e instanceof Error ? e.message : "Could not build the cut.";
 			} finally {
+				meter.hidden = true;
 				if (!signal.aborted) busy(false);
 			}
 		}

@@ -544,7 +544,7 @@ footer:not(:empty) {
 .filmstrip canvas {
 	margin: 0;
 }
-.filmstrip:after,
+.frames:after,
 .comparing:after {
 	content: "";
 	position: absolute;
@@ -552,7 +552,7 @@ footer:not(:empty) {
 	bottom: 0;
 	pointer-events: none;
 }
-.filmstrip:after {
+.frames:after {
 	left: var(--in);
 	right: var(--out);
 	border: 2px solid #ffae81;
