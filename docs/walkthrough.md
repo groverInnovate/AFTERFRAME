@@ -2,6 +2,19 @@
 
 After the live edit, open [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) in the workspace header. The edit stays open in the first tab. Enter full screen. Use **→** to advance, or keys **1–4** to jump. Sliders and the example picker keep their own arrow keys.
 
+## Winter Hacks cut · 2 min 45 s
+
+The [rules](https://www.wemakedevs.org/aws/winter/rules) require a public or unlisted YouTube recording under three minutes showing AWS. The full opening, technical tour and ending take 153 seconds together. Use manual slide advance for this cut.
+
+| Time | Show | What to emphasise |
+| --- | --- | --- |
+| 0:00–0:25 | Sangeet invitation, blocked phone and twirl | “Someone caught those eight seconds. How do I find them?” |
+| 0:25–1:40 | Actual browser and phone recording | Mark the interval. Show the guest choosing a few clips, reviewing one match and allowing editing. Play the resulting cut. Blur the QR, links and personal details. |
+| 1:40–2:25 | Press **2** for Sound, then **3** for AWS | Let the waveforms line up. Trace the fingerprint through API Gateway, Lambda and DynamoDB. Show the approved excerpt going to S3. If possible, include a redacted shot of the deployed resources. |
+| 2:25–2:45 | Return to the deck, press **U**, then advance twice | Show the wedding editor and graduation reaction. Finish on the request for eight seconds. |
+
+Keep the real recovery in the video even if you have to shorten the slides. Use footage everyone involved has agreed to show. Check playback in a signed-out browser.
+
 ## The 65-second version
 
 **0–8 s · The moment**
