@@ -722,3 +722,31 @@ body:has(.cinema) footer:not(:empty) {
 		min-width: 40px;
 	}
 }
+.adjust[hidden] {
+	visibility: hidden;
+}
+.adjust,
+.adjust[hidden] {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	font-size: 0.85rem;
+	color: #d9d1cd;
+	margin: -8px 0 10px;
+}
+.adjust input[type="range"] {
+	flex: 1;
+	accent-color: #68ded3;
+}
+@media (max-width: 500px) {
+	.adjust:not([hidden]) {
+		font-size: 0.75rem;
+		gap: 8px;
+	}
+	.labActions button {
+		font-size: 0.79rem;
+	}
+	dialog p {
+		min-height: 5.5em;
+	}
+}

@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch();
+const url = process.env.AF_URL || "http://localhost:5173";
+try {
+	for (const width of [1440, 390, 320]) {
+		const p = await browser.newPage({
+			viewport: { width, height: width === 320 ? 700 : 844 },
+			hasTouch: width < 500,
+			reducedMotion: width === 1440 ? "no-preference" : "reduce",
+		});
+		const errors = [];
+		p.on("pageerror", (e) => errors.push(e.message));
+		p.setDefaultTimeout(11000);
+		await p.goto(url);
+		await p.locator("#listen").click();
+		await p.waitForSelector('[aria-label="Pause sample audio"]');
+		await p.click("#mute");
+		await p.locator("#position").press("ArrowRight");
+		await p.locator("#tech").focus();
+		await p.keyboard.press("Enter");
+		await p.waitForSelector("#replay:enabled");
+		await p.waitForSelector("#shift:visible");
+		await p.waitForFunction(
+			() => document.getElementById("shift").value === "1.25",
+		);
+		assert.match(await p.innerText(".readings"), /0\.98/);
+		await p.locator("#shift").press("End");
+		assert.match(await p.innerText(".readings"), /2\.25/);
+		await p.locator("#shift").press("Home");
+		assert.doesNotMatch(await p.innerText(".readings"), /0\.98/);
+		await p.click(".phases button:nth-child(2)");
+		await p.screenshot({ path: `test-results/frequency-${width}.jpg` });
+		await p.click("#replay");
+		await p.keyboard.press("Escape");
+		assert.equal(await p.evaluate(() => document.activeElement.id), "tech");
+		if (width === 1440) await p.click("#explain");
+		const third = p.locator(".beats button").last();
+		if (width < 500) await third.tap();
+		else await third.click();
+		await p.waitForFunction(
+			() => document.querySelector("#split").value === "12",
+		);
+		await p.click("#inspect");
+		await p.waitForSelector("#replay:enabled");
+		await p.click("#watch");
+		await p.waitForSelector("#two:enabled");
+		assert.equal(
+			await p.evaluate(() => document.querySelectorAll("dialog").length),
+			0,
+		);
+		assert.deepEqual(errors, []);
+		await p.close();
+	}
+	const p = await browser.newPage();
+	await p.route("**/stage.mp4", (r) => r.abort());
+	await p.goto(url);
+	await p.click("#tech");
+	await p.getByText("Try again", { exact: true }).waitFor();
+	await p.unroute("**/stage.mp4");
+	await p.click("#replay");
+	await p.waitForSelector(".phases button:enabled");
+	console.log(
+		"Verified audio controls, live correlation, touch, replay, recovery, failed media and retry",
+	);
+} finally {
+	await browser.close();
+}

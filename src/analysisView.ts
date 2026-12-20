@@ -1,4 +1,4 @@
-import { describeSound, find } from "./signal";
+import { correlationAt, describeSound, find } from "./signal";
 
 function plot(
 	pcm: Float32Array,
@@ -43,8 +43,9 @@ export function analyze(
  <div class=scope><canvas width=1600 height=440 aria-label="Original and stage recordings on a shared time scale"></canvas>
  <small>01 / Original</small><small>02 / Stage</small></div>
  <div class=readings></div>
+ <label class=adjust hidden>Slide the stage track<input type=range id=shift min=0 max=2.25 step=.01 value=0></label>
  <div class=phases><button disabled><small>01</small> Waveforms</button><button disabled><small>02</small> Frequencies</button><button disabled><small>03</small> Alignment</button></div>
- <div class=labActions><button disabled id=replay>Replay analysis</button><button id=watch class=primary>Compare angles →</button></div>`;
+ <div class=labActions><button disabled id=replay>Replay analysis</button><button id=watch class=primary>Compare angles</button></div>`;
 	const el = <T extends HTMLElement = HTMLButtonElement>(s: string) =>
 		dialog.querySelector<T>(s) as T;
 	const status = el("p"),
@@ -70,7 +71,16 @@ export function analyze(
 			if (!dialog.open || !scene.isConnected) return;
 			const a = describeSound(house),
 				b = describeSound(stage);
-			const hit = find(describeSound(house.slice(8000, 72000)), b);
+			const query = describeSound(house.slice(8000, 72000));
+			const hit = find(query, b);
+			const shiftBar = el<HTMLInputElement>("#shift");
+			const adjust = el(".adjust");
+			shiftBar.max = String(
+				Math.min(
+					2.25,
+					(Math.floor((b.length - query.length) / 56) - 100) / 100,
+				),
+			);
 			if (hit.decision !== "candidate") throw Error();
 			const delta = hit.offsetUs / 1e6 - 1;
 			const ctx = scene.getContext("2d");
@@ -90,10 +100,22 @@ export function analyze(
 				`The sound at 1.00 s appears at ${(hit.offsetUs / 1e6).toFixed(2)} s on the stage camera. Move that track left by ${delta.toFixed(2)} s to line up the shots.`,
 			];
 			let active = -1;
-			function paint(ms: number) {
+			function paint(ms: number, manual?: number) {
 				const phase = ms < 2300 ? 0 : ms < 4800 ? 1 : 2;
 				const progress = Math.max(0, Math.min(1, (ms - 4800) / 1400));
-				const shift = delta * (progress ** 2 * (3 - 2 * progress));
+				const shift =
+					manual ??
+					Math.round(delta * (progress ** 2 * (3 - 2 * progress)) * 100) / 100;
+				if (active !== phase) adjust.hidden = phase !== 2;
+				shiftBar.value = String(shift);
+				const score =
+					phase === 2
+						? correlationAt(query, b, 100 + Math.round(shift * 100)).toFixed(3)
+						: "";
+				shiftBar.setAttribute(
+					"aria-valuetext",
+					`${shift.toFixed(2)} seconds left, correlation ${score}`,
+				);
 				if (phase !== active) {
 					active = phase;
 					status.textContent = copy[active];
@@ -115,7 +137,17 @@ export function analyze(
 					context.fillStyle = i ? "#68ded3" : "#ff8954";
 					for (const x of [start, start + 8 * width])
 						context.fillRect(x, y, 3, 152);
-					context.drawImage(phase === 1 ? map : wave, -i * width * shift, y);
+					context.drawImage(wave, -i * width * shift, y);
+					if (phase === 1) {
+						context.save();
+						context.beginPath();
+						context.rect(0, y, (1600 * (ms - 2300)) / 2500, 152);
+						context.clip();
+						context.fillStyle = "#100e0e";
+						context.fillRect(0, y, 1600, 152);
+						context.drawImage(map, 0, y);
+						context.restore();
+					}
 				});
 				if (ms < 4800) {
 					const x =
@@ -127,11 +159,15 @@ export function analyze(
 				}
 				readings.textContent =
 					phase === 2
-						? `Shift  −${shift.toFixed(2)} s     /     Correlation  ${hit.score.toFixed(3)}`
+						? `Shift  −${shift.toFixed(2)} s     /     Correlation  ${score}`
 						: phase === 1
 							? "56 bands    /    10 ms step"
 							: "8 kHz mono    /    8 s query";
 			}
+			shiftBar.oninput = () => {
+				cancelAnimationFrame(frame);
+				paint(6400, +shiftBar.value);
+			};
 			const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 			function start() {
 				cancelAnimationFrame(frame);

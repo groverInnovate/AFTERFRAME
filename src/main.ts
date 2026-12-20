@@ -115,16 +115,29 @@ async function sampleMatch(recover: boolean) {
 function home() {
 	show(story);
 	releaseStory = mountStory(main, note);
-	click("#recoverSample", () => sampleMatch(true));
+	const busy = (value: boolean) => {
+		for (const id of ["host", "demo", "recoverSample", "tech", "inspect"]) {
+			const control = field(id);
+			control.disabled = value;
+			control.setAttribute("aria-busy", String(value));
+		}
+	};
+	click("#recoverSample", async () => {
+		busy(true);
+		try {
+			await sampleMatch(true);
+		} finally {
+			if (document.querySelector("#host")) busy(false);
+		}
+	});
 	picker("host", "Find my moment", async ([file]) => {
-		field("host").disabled = field("demo").disabled = true;
+		busy(true);
 		try {
 			note("Reading sound locally…");
 			const data = await read(file);
 			edit(file, data);
 		} finally {
-			if (document.querySelector("#host"))
-				field("host").disabled = field("demo").disabled = false;
+			if (document.querySelector("#host")) busy(false);
 		}
 	});
 	click("#device", async () => {
@@ -164,12 +177,11 @@ function home() {
 		}
 	});
 	click("#demo", async () => {
-		field("host").disabled = field("demo").disabled = true;
+		busy(true);
 		try {
 			await sampleMatch(false);
 		} finally {
-			if (document.querySelector("#host"))
-				field("host").disabled = field("demo").disabled = false;
+			if (document.querySelector("#host")) busy(false);
 		}
 	});
 }

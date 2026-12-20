@@ -133,6 +133,22 @@ function onsetConsensus(
 			: 99;
 	});
 }
+// Score a fully covered query at the same 10 ms resolution used by find.
+export function correlationAt(
+	query: Float32Array,
+	track: Float32Array,
+	start: number,
+) {
+	if (
+		!Number.isInteger(start) ||
+		start < 0 ||
+		query.length === 0 ||
+		query.length % bands !== 0 ||
+		start * bands + query.length > track.length
+	)
+		throw new RangeError("Query outside track");
+	return corr(query, track, 0, start, query.length / bands);
+}
 export function find(q: Float32Array, g: Float32Array) {
 	const m = q.length / bands,
 		n = g.length / bands;
