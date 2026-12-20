@@ -137,3 +137,121 @@
 		grid-template-columns: 1fr;
 	}
 }
+body:has(.screening) header,
+body:has(.filmstrip) header,
+body:has(.cameraDesk) header {
+	height: 72px;
+	margin-bottom: clamp(14px, 2.2vw, 36px);
+}
+main:has(.screening) {
+	align-items: start;
+	column-gap: 4%;
+	grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+main:not(:has(.cinema)) aside h1,
+main .studio h1 i {
+	font-family: "Instrument Serif", Georgia, serif;
+	font-weight: 400;
+	letter-spacing: -0.03em;
+	font-size: clamp(3.1rem, 4.7vw, 4.8rem);
+	line-height: 1;
+}
+main .studio h1 i {
+	color: #ff9767;
+}
+.screening .cutTracks {
+	position: relative;
+	border-radius: 8px;
+	overflow: hidden;
+	margin-top: 8px;
+	background: #0d0d0d;
+}
+.cutTracks canvas {
+	display: block;
+	margin: 0;
+	max-height: none;
+	height: 46px;
+	width: 100%;
+	border-radius: 0;
+}
+.cutTracks #soundTrack {
+	height: 34px;
+	padding: 4px 0;
+}
+.screening .cutTracks .editRail {
+	margin: 0;
+	height: 30px;
+}
+.screening .cutTracks .editRail button {
+	min-height: 30px;
+	border-radius: 0;
+}
+.screening .cutTracks .editRail:after {
+	content: none;
+}
+.cutTracks:after {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 var(--now, 0);
+	width: 2px;
+	background: #fff;
+	box-shadow: 0 1px 4px #000;
+	pointer-events: none;
+}
+main .screening video {
+	max-height: min(43svh, 520px);
+	width: 100%;
+	border-radius: 10px;
+}
+main .screening .deck {
+	margin-top: 12px;
+}
+main .screening .editStatus {
+	margin: 4px 0 8px;
+	font-size: 0.83rem;
+	color: #d7ccc4;
+}
+.studio .edits button {
+	padding: 5px;
+	min-height: 38px;
+	font-size: 0.86rem;
+}
+.studio #loopCut[aria-pressed="true"] {
+	color: #ffae81;
+	border-color: currentColor;
+}
+.studio .crop {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.studio .shot small {
+	color: #cec3b8;
+}
+.studio .shot button {
+	border: 0;
+	background: #302c28;
+	color: #ffb899;
+}
+.studio select {
+	background: #211e1d;
+	border-color: #625850;
+}
+.studio #decisions {
+	color: #d1c6bb;
+}
+@media (max-width: 899px) {
+	main:has(.screening) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	main .screening {
+		padding: 10px;
+	}
+	.screening .row button {
+		margin: 0;
+	}
+	main .studio h1,
+	main .studio h1 i {
+		font-size: 2.9rem;
+	}
+}

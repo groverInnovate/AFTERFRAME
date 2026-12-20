@@ -96,6 +96,13 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 	const cues = Array.from({ length: count }, () => new Set<string>());
 	const mics: number[] = [];
 	const timing: string[] = [];
+	const waves: Float32Array[] = [];
+	const frames = sources.map(() => {
+		const strip = document.createElement("canvas");
+		strip.width = count * 96;
+		strip.height = 64;
+		return strip;
+	});
 	let reference: Float32Array | undefined;
 	for (const [camera, source] of sources.entries()) {
 		signal.throwIfAborted();
@@ -113,6 +120,7 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 			player.connect(context.destination);
 			player.start();
 			const samples = (await context.startRendering()).getChannelData(0);
+			waves[camera] = samples;
 			if (camera === 0) reference = samples;
 			else {
 				const start = Math.round(source.shift * 8000);
@@ -167,6 +175,9 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 						.getContext("2d")
 						?.getImageData(0, 0, 96, 64).data;
 					if (!data) continue;
+					frames[camera]
+						.getContext("2d")
+						?.drawImage(frame.canvas, tick * 96, 0);
 					const m = picture(data, 96, prev);
 					prev = m.light;
 					readings.set(tick, m);
@@ -227,9 +238,28 @@ export async function analyze(sources: Source[], signal: AbortSignal) {
 	const minimum = Math.ceil(1.5 / step);
 	const shots = plan(scores, minimum);
 	for (const s of shots.slice(1)) cues[s.from].add("camera change");
-	return { scores, minimum, step, cues, mics, mic, shots, timing };
+	return {
+		scores,
+		minimum,
+		step,
+		cues,
+		mics,
+		mic,
+		shots,
+		timing,
+		frames,
+		waves,
+	};
 }
 
+export const sizes = {
+	"Preview · 960 × 640": [960, 640],
+	"Landscape · 720p": [1280, 720],
+	"Landscape · 1080p": [1920, 1080],
+	"Portrait · 720p": [720, 1280],
+	"Portrait · 1080p": [1080, 1920],
+	"Square · 1080": [1080, 1080],
+} as const;
 export async function render(
 	sources: Source[],
 	shots: Shot[],
@@ -239,6 +269,8 @@ export async function render(
 	progress: (v: number) => void,
 	lo = 0,
 	hi = sources[0].length,
+	format: keyof typeof sizes = "Preview · 960 × 640",
+	crop = false,
 ) {
 	if (
 		!(hi - lo >= 1.5 && lo >= 0 && hi <= sources[0].length && hi - lo <= 15.001)
@@ -246,12 +278,13 @@ export async function render(
 		throw Error("Keep at least 1.5 seconds.");
 	const sound = await soundtrack(sources[mic], lo, hi - lo, signal);
 	const canvas = document.createElement("canvas");
-	canvas.width = 960;
-	canvas.height = 640;
+	const [width, height] = sizes[format];
+	canvas.width = width;
+	canvas.height = height;
 	const ctx = canvas.getContext("2d");
 	if (
 		!ctx ||
-		!(await canEncodeVideo("avc", { width: 960, height: 640 })) ||
+		!(await canEncodeVideo("avc", { width, height })) ||
 		!(await canEncodeAudio("aac", {
 			sampleRate: sound.sampleRate,
 			numberOfChannels: 1,
@@ -264,7 +297,10 @@ export async function render(
 		format: new Mp4OutputFormat(),
 		target: new BufferTarget(),
 	});
-	const video = new CanvasSource(canvas, { codec: "avc", bitrate: 3000000 });
+	const video = new CanvasSource(canvas, {
+		codec: "avc",
+		bitrate: Math.max(3000000, width * height * 4),
+	});
 	const audio = new AudioBufferSource({ codec: "aac", bitrate: 128000 });
 	output.setMetadataTags({ creationTime: null });
 	output.addVideoTrack(video);
@@ -286,9 +322,9 @@ export async function render(
 				if (!track || (await track.hasHighDynamicRange()))
 					throw Error("Unsupported camera.");
 				const sink = new CanvasSink(track, {
-					width: 960,
-					height: 640,
-					fit: "contain",
+					width,
+					height,
+					fit: crop ? "cover" : "contain",
 					poolSize: 2,
 				});
 				const a = source.start + start - source.shift,
@@ -301,7 +337,7 @@ export async function render(
 					if (t - cursor > 0.1 || t < cursor - 0.1)
 						throw Error("Camera timing gap. Choose another view.");
 					ctx.fillStyle = "black";
-					ctx.fillRect(0, 0, 960, 640);
+					ctx.fillRect(0, 0, width, height);
 					ctx.drawImage(frame.canvas, 0, 0);
 					const from = frames ? t : start;
 					const until = Math.min(end, t + frame.duration);

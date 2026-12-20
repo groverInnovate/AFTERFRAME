@@ -45,6 +45,16 @@ try {
 	await p.click(".studio details:first-of-type summary");
 	await p.click("#undoEdit");
 	assert.equal(await p.locator(".shot").count(), 3);
+	await p.click("#redoEdit");
+	assert.equal(await p.locator(".shot").count(), 1);
+	await p.click("#undoEdit");
+	await p.click("#loopCut");
+	assert.equal(
+		await p.locator("#loopCut").getAttribute("aria-pressed"),
+		"true",
+	);
+	await p.selectOption("#format", "Portrait · 720p");
+	await p.check("#crop");
 	await p.selectOption("#mic", "1");
 	await p.fill("#trimStart", "1");
 	await p.fill("#trimEnd", "7");
@@ -54,6 +64,13 @@ try {
 		await p.locator(".editStatus").innerText(),
 		/6.00 s · Sound from Stage/,
 	);
+	await p.waitForFunction(
+		() =>
+			document.querySelector("video").videoWidth === 720 &&
+			document.querySelector("video").videoHeight === 1280,
+	);
+	assert.ok(await p.locator("video").evaluate((v) => v.loop));
+	await p.screenshot({ path: "test-results/portrait.jpg" });
 	const download = p.waitForEvent("download");
 	await p.click("#saveFilm");
 	assert.equal((await download).suggestedFilename(), "AFTERFRAME.mp4");
@@ -69,6 +86,14 @@ try {
 			!document.querySelector("video").seeking,
 	);
 	await p.screenshot({ path: "test-results/studio-desktop.jpg" });
+	await p.selectOption("#format", "Landscape · 1080p");
+	await p.click("#rebuild");
+	await p.waitForSelector("#saveFilm:enabled", { timeout: 30000 });
+	await p.waitForFunction(
+		() =>
+			document.querySelector("video").videoWidth === 1920 &&
+			document.querySelector("video").videoHeight === 1080,
+	);
 	assert.deepEqual(errors, []);
 	console.log(
 		"Offline recovery, comparison, cue search, lock, undo, audio override, trim and export passed.",

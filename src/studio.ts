@@ -1,6 +1,7 @@
-import { analyze, render, type Source } from "./compose";
+import { analyze, render, type Source, sizes } from "./compose";
 import { matchesCue } from "./cues";
 import { plan } from "./director";
+import { peaks } from "./reel";
 import { credit } from "./sample";
 import "./studio.css";
 
@@ -16,22 +17,30 @@ export function studio(
  <div class="row"><button id="before" aria-pressed="false">Original</button><button id="after" aria-pressed="true">Suggested cut</button></div>
  <video playsinline controls preload="auto" aria-label="Recovery preview"></video>
  <div class=deck><em>Picture</em><output id=cutTime></output></div>
- <div class="editRail" aria-label="Jump to a shot" role=group></div>
- <input id=editSeek type=range min=0 value=0 step=.01 aria-label="Edit playhead">
+ <div class=cutTracks>
+<canvas id=film width=1440 height=96 aria-label="Frames from the edited film"></canvas>
+<div class="editRail" aria-label="Jump to a shot" role=group></div>
+ <canvas id=soundTrack width=1440 height=70 aria-label="Selected soundtrack"></canvas>
+</div>
+<input id=editSeek type=range min=0 value=0 step=.01 aria-label="Edit playhead">
  <progress aria-label="Rendering" id=renderProgress hidden></progress>
  <div class="editStatus" role="status">Checking camera coverage…</div>
  <div class="row"><button id="leave">Back</button><button id="saveFilm" disabled>Save MP4</button></div>
  </section>
  <aside class="studio"><em>${sample ? "Sample event" : "Private edit"} · On this device</em>
- <h1>Recover the moment</h1>
+ <h1>Recovery <i>Studio</i></h1>
  <div id="decisions"></div>
  <fieldset disabled><div id="shots"></div>
  <label>Soundtrack<select id="mic"></select></label>
- <details><summary>Trim and adjust</summary>
+ <label>MP4 format<select id=format>${Object.keys(sizes)
+		.map((key) => `<option>${key}</option>`)
+		.join("")}</select></label>
+<label class=crop><input id=crop type=checkbox> Fill frame with a center crop</label>
+<details><summary>Trim and adjust</summary>
  <p id="timing"></p>
  <div class="row"><label>In (s)<input type="number" step=".01" id="trimStart" min="0" value="0"></label>
  <label>Out (s)<input type="number" step=".01" id="trimEnd" value="${sources[0].length}"></label></div>
- <button id="undoEdit">Undo change</button></details>
+ </details><div class="row edits"><button id="undoEdit">Undo</button><button id=redoEdit>Redo</button><button id=loopCut aria-pressed=false>Loop</button></div>
  <button id="rebuild" class="primary">Update preview</button>
  <details id="memory"><summary>Find a moment</summary>
  <p>Search for “when was the camera blocked?” or label a moment yourself. People are only searchable through notes you add here. Notes disappear when you leave.</p>
@@ -79,6 +88,7 @@ export function studio(
 	function switchView(before: boolean, t = playhead()) {
 		video.pause();
 		original = before;
+		video.loop = loop && !before;
 		video.src = before ? originalUrl : preview;
 		jump(t);
 		button("#before").setAttribute("aria-pressed", String(before));
@@ -98,13 +108,19 @@ export function studio(
 			(video.currentTime > sources[0].start + hi ||
 				video.currentTime < sources[0].start + lo - 0.02)
 		) {
-			video.pause();
+			if (!loop) video.pause();
 			jump(lo);
 		}
-		rail.style.setProperty(
+		get(".cutTracks").style.setProperty(
 			"--now",
 			`${((playhead() - lo) / (hi - lo)) * 100}%`,
 		);
+	};
+	let loop = false;
+	button("#loopCut").onclick = () => {
+		loop = !loop;
+		video.loop = loop && !original;
+		button("#loopCut").setAttribute("aria-pressed", String(loop));
 	};
 	button("#before").onclick = () => switchView(true);
 	button("#after").onclick = () => switchView(false);
@@ -138,18 +154,21 @@ export function studio(
 		const mic = get<HTMLSelectElement>("#mic");
 		const left = get<HTMLInputElement>("#trimStart"),
 			right = get<HTMLInputElement>("#trimEnd");
-		const history: Array<{
-			locks: Map<number, number>;
-			mic: number;
-			from: number;
-			to: number;
-		}> = [];
+		const format = get<HTMLSelectElement>("#format"),
+			crop = get<HTMLInputElement>("#crop");
 		let state = {
 			locks: new Map<number, number>(),
 			mic: data.mic,
+			format: format.value as keyof typeof sizes,
+			crop: false,
 			from: 0,
 			to: hi,
 		};
+		const history: Array<typeof state> = [],
+			future: Array<typeof state> = [];
+		format.onchange = () =>
+			change({ ...state, format: format.value as keyof typeof sizes });
+		crop.onchange = () => change({ ...state, crop: crop.checked });
 		const choices = () => plan(scores, minimum, state.locks);
 		for (const [i, value] of data.mics.entries())
 			if (Number.isFinite(value))
@@ -168,6 +187,7 @@ export function studio(
 				draw();
 				return;
 			}
+			future.length = 0;
 			history.push(state);
 			state = next;
 			mark();
@@ -185,11 +205,23 @@ export function studio(
 		button("#undoEdit").onclick = () => {
 			const prior = history.pop();
 			if (prior) {
+				future.push(state);
 				state = prior;
 				mark();
 			}
 		};
+		button("#redoEdit").onclick = () => {
+			const next = future.pop();
+			if (next) {
+				history.push(state);
+				state = next;
+				mark();
+			}
+		};
 		function draw() {
+			button("#redoEdit").disabled = !future.length;
+			format.value = state.format;
+			crop.checked = state.crop;
 			mic.value = String(state.mic);
 			left.value = String(state.from);
 			right.value = String(state.to);
@@ -328,6 +360,8 @@ export function studio(
 					},
 					from,
 					to,
+					state.format,
+					state.crop,
 				);
 				if (!(await permitted())) throw Error("Edit permission unavailable.");
 				signal.throwIfAborted();
@@ -357,12 +391,40 @@ export function studio(
 				scrub.min = String(lo);
 				scrub.max = String(hi);
 				rail.replaceChildren();
+				const film = get<HTMLCanvasElement>("#film"),
+					ctx = film.getContext("2d");
+				ctx?.clearRect(0, 0, film.width, film.height);
+				const mic = state.mic;
+				peaks(
+					get<HTMLCanvasElement>("#soundTrack"),
+					data.waves[mic].subarray(
+						Math.max(0, Math.round((lo - sources[mic].shift) * 8000)),
+						Math.round((hi - sources[mic].shift) * 8000),
+					),
+					"#ffb38a",
+				);
+				const [width, height] = sizes[state.format];
+				video.style.aspectRatio = width + "/" + height;
+				let alternate = 0;
 				for (const shot of shots) {
 					const duration =
 						Math.min(hi, shot.to * step) - Math.max(lo, shot.from * step);
 					if (duration <= 0) continue;
 					const bar = document.createElement("button");
 					const at = Math.max(lo, shot.from * step);
+					if (shot.camera !== 0) alternate += duration;
+					const frames = data.frames[shot.camera];
+					ctx?.drawImage(
+						frames,
+						(96 * at) / step,
+						0,
+						(96 * duration) / step,
+						64,
+						(film.width * (at - lo)) / (hi - lo),
+						0,
+						(film.width * duration) / (hi - lo),
+						film.height,
+					);
 					bar.textContent = sources[shot.camera].name;
 					bar.title = bar.ariaLabel =
 						bar.textContent +
@@ -376,7 +438,7 @@ export function studio(
 					bar.dataset.alt = String(shot.camera !== 0);
 					rail.append(bar);
 				}
-				status.textContent = `${seconds(hi - lo)} s · Sound from ${sources[state.mic].name} · Local MP4`;
+				status.textContent = `${seconds(hi - lo)} s · Sound from ${sources[state.mic].name} · ${width} × ${height} · ${seconds(alternate)} s from other cameras`;
 				results();
 			} catch (e) {
 				if (!signal.aborted)
