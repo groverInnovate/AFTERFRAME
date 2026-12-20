@@ -38,7 +38,12 @@ function mix(buffer: AudioBuffer, data: Float32Array, k: number) {
 					: r[j]
 				: (l[j] + r[j]) / 2;
 }
-export async function read(file: Blob, signal?: AbortSignal, remaining = 300) {
+export async function read(
+	file: Blob,
+	signal?: AbortSignal,
+	remaining = 300,
+	progress?: (data: Float32Array, ratio: number) => void,
+) {
 	signal?.throwIfAborted();
 	const input = open(file);
 	try {
@@ -96,6 +101,7 @@ export async function read(file: Blob, signal?: AbortSignal, remaining = 300) {
 			source.connect(ctx.destination);
 			source.start();
 			pcm.set((await ctx.startRendering()).getChannelData(0), start);
+			progress?.(pcm, Math.min(1, (start + n) / pcm.length));
 			base += block;
 			data = audio.getChannelData(0);
 			data.fill(0);
@@ -107,6 +113,8 @@ export async function read(file: Blob, signal?: AbortSignal, remaining = 300) {
 			if (buffer.sampleRate !== rate || !Number.isFinite(timestamp))
 				throw Error("Inconsistent audio timing.");
 			const at = Math.round(timestamp * rate);
+			if (progress && at % Math.round(rate / 2) < buffer.length)
+				progress(pcm, Math.min(0.99, timestamp / duration));
 			if (at >= Math.ceil(duration * rate)) continue;
 			while (at >= base + block) await flush();
 			if (at < base && base > 0) throw Error("Audio timeline moved backwards.");

@@ -1,4 +1,5 @@
-import type { PreviewServer, ViteDevServer } from "vite";
+import { readFileSync } from "node:fs";
+import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { service } from "./src/service";
 
 function attach(server: ViteDevServer | PreviewServer) {
@@ -18,7 +19,24 @@ export default {
 			"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 		},
 	},
+	build: { copyPublicDir: false },
 	plugins: [
+		{
+			name: "app-icons",
+			generateBundle() {
+				for (const fileName of [
+					"manifest.webmanifest",
+					"frame-180.png",
+					"frame-192.png",
+					"frame-512.png",
+				])
+					this.emitFile({
+						type: "asset",
+						fileName,
+						source: readFileSync("public/" + fileName),
+					});
+			},
+		} satisfies Plugin,
 		{
 			name: "loopback",
 			configureServer: attach,

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { pair } from "./pair.mjs";
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {
 	const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 	page.setDefaultTimeout(8000);
 	await page.goto(process.env.AF_URL || "http://localhost:5173");
-	await page.click("#demo");
+	await pair(page);
 	await page.click("#two");
 	await page.click("#sound");
 	if ((await page.innerText("#play")) === "Play") await page.click("#play");

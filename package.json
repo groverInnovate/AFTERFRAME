@@ -23,6 +23,7 @@
     "infra:synth": "node infra/dev.mjs",
     "test:expiry": "tsx tests/expiry.ts",
     "build:dev": "VITE_AF_CLOUD=1 vite build --outDir build/dev/web",
+    "build:phone": "VITE_AF_RELAY=1 npm run build:dev && node infra/phone.mjs",
     "test:cloud": "npm run build:dev && tsx tests/cloud-browser.ts",
     "deploy:dev": "npm run infra:synth && npm run build:dev && node infra/manage.mjs deploy",
     "destroy:dev": "node infra/manage.mjs destroy",

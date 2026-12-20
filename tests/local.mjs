@@ -25,39 +25,14 @@ try {
 			});
 		};
 		await snap("start");
-		assert.ok(
-			await p.locator("#original").evaluate((label) => {
-				const range = document.createRange();
-				range.selectNodeContents(label);
-				return range.getClientRects().length === 1;
-			}),
-		);
-		const split = p.locator("#split");
-		await split.press("End");
-		assert.equal(
-			await split.getAttribute("aria-valuetext"),
-			"100% original, 0% stage",
-		);
-		await split.press("Home");
-		assert.equal(
-			await split.getAttribute("aria-valuetext"),
-			"0% original, 100% stage",
-		);
-		await p.click("#resetFrame");
-		await p.locator("#position").press("Home");
-		await p.waitForFunction(() => {
-			const [house, stage] = document.querySelectorAll("video");
-			return (
-				house.readyState >= 2 &&
-				stage.readyState >= 2 &&
-				Math.abs(house.currentTime - 1) < 0.02 &&
-				Math.abs(stage.currentTime - 2.25) < 0.02
-			);
-		});
+		assert.equal(await p.locator("video,#demo,#tech").count(), 0);
+		await p.locator("#host").setInputFiles("public/house.mp4");
+		await p.waitForSelector("#left");
+		await snap("mark");
+		await p.click("#local");
+		await p.locator("#guest").setInputFiles("public/stage.mp4");
+		await p.click("#two");
 		await snap("compare");
-		await p.getByText("Try the demo").click();
-		await p.getByRole("button", { name: "Stage", exact: true }).click();
-		await snap("reveal");
 		if (width === 390) {
 			await p.reload();
 			await p.waitForLoadState("networkidle");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { pair } from "./pair.mjs";
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -11,7 +12,8 @@ try {
 	const errors = [];
 	p.on("pageerror", (e) => errors.push(e.message));
 	await p.goto(process.env.AF_URL || "http://localhost:5173");
-	await p.click("#demo");
+	await pair(p, "fixtures/garba-");
+	await p.check("#ownEdit");
 	await p.waitForSelector("#recover");
 	await p.context().setOffline(true);
 	await p.click("#recover");
@@ -62,7 +64,7 @@ try {
 	await p.waitForSelector("#saveFilm:enabled");
 	assert.match(
 		await p.locator(".editStatus").innerText(),
-		/6.00 s · Sound from Stage/,
+		/6.00 s · Sound from Angle 2/,
 	);
 	await p.waitForFunction(
 		() =>
@@ -78,7 +80,8 @@ try {
 	await p.waitForSelector("#two:enabled");
 	await p.context().setOffline(false);
 	await p.setViewportSize({ width: 1360, height: 850 });
-	await p.goto(new URL("/#recover", p.url()).href);
+	await p.check("#ownEdit");
+	await p.click("#recover");
 	await p.waitForSelector("#saveFilm:enabled");
 	await p.waitForFunction(
 		() =>

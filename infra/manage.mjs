@@ -227,8 +227,6 @@ function run() {
 		"frame-180.png",
 		"frame-192.png",
 		"frame-512.png",
-		"garba-house.mp4",
-		"garba-stage.mp4",
 		"manifest.webmanifest",
 		"index.html",
 	]) {

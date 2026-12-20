@@ -70,8 +70,6 @@ try {
 	const g = await page();
 	step = "capability";
 	await h.goto(origin);
-	await h.click("#device");
-	await h.getByText(/ready for this sample/).waitFor();
 	await h.locator("#host").setInputFiles("public/house.mp4");
 	step = "create";
 	await h.click("#invite");

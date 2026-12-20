@@ -1,8 +1,8 @@
 import { analyze, render, type Source, sizes } from "./compose";
 import { matchesCue } from "./cues";
 import { plan } from "./director";
-import { peaks } from "./reel";
-import { credit } from "./sample";
+import { peaks } from "./peaks";
+
 import "./studio.css";
 
 const seconds = (v: number) => v.toFixed(2);
@@ -11,7 +11,6 @@ export function studio(
 	sources: Source[],
 	back: () => void,
 	permitted: () => Promise<boolean>,
-	sample: boolean,
 ) {
 	root.innerHTML = `<section class="screening">
  <div class="row"><button id="before" aria-pressed="false">Original</button><button id="after" aria-pressed="true">Suggested cut</button></div>
@@ -27,7 +26,7 @@ export function studio(
  <div class="editStatus" role="status">Checking camera coverage…</div>
  <div class="row"><button id="leave">Back</button><button id="saveFilm" disabled>Save MP4</button></div>
  </section>
- <aside class="studio"><em>${sample ? "Sample event" : "Private edit"} · On this device</em>
+ <aside class="studio"><em>Private edit · On this device</em>
  <h1>Recovery <i>Studio</i></h1>
  <div id="decisions"></div>
  <fieldset disabled><div id="shots"></div>
@@ -47,7 +46,7 @@ export function studio(
  <label>Search cues and notes<input id="findCue" type="search" placeholder="Obstruction, motion, loud sound…"></label>
  <div id="cueResults"></div>
  <label>Note at current time<input id="cueText" maxlength="80" placeholder="Audience reaction"></label><button id="remember">Mark this instant</button></details>
- </fieldset>${sample ? credit : ""}</aside>`;
+ </fieldset></aside>`;
 	const get = <T extends HTMLElement = HTMLElement>(s: string) =>
 		root.querySelector<T>(s) as T;
 	const screen = get(".screening"),

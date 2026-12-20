@@ -1,20 +1,10 @@
 import { canScan, showInvite } from "./invitation";
-import {
-	concert,
-	credit,
-	sampleFile,
-	sampleFocus,
-	sampleLength,
-	sampleName,
-	sampleQuery,
-	sampleStart,
-} from "./sample";
-import { mountStory, story } from "./story";
 import "./style.css";
-import "./story.css";
-import { analyze, type Source } from "./compose";
+import "./journey.css";
+import type { Source } from "./compose";
 import { covers, type Span, timeline } from "./coverage";
 import DSP from "./dsp?worker&inline";
+import { animateRead, landing, progressPanel, wireDrop } from "./intake";
 import { CanvasSink, cut, open, read } from "./media";
 import { studio } from "./studio";
 
@@ -34,17 +24,15 @@ let releaseEdit: (() => void) | undefined;
 function launchStudio(
 	sources: Source[],
 	back: () => void,
-	sample = false,
 	permit = async () => true,
 ) {
 	show("");
-	releaseEdit = studio(main, sources, back, permit, sample);
+	releaseEdit = studio(main, sources, back, permit);
 }
-let releaseStory: (() => void) | undefined;
+
 function show(html: string) {
 	main.onkeydown = null;
-	releaseStory?.();
-	releaseStory = undefined;
+
 	releaseEdit?.();
 	releaseEdit = undefined;
 	for (const v of document.querySelectorAll("video")) v.pause();
@@ -100,184 +88,40 @@ function processSound<T>(
 type Clip = { file: Blob; start: number; length: number };
 type Hit = { offsetUs: number; score: number; decision: string };
 const time = (n: number) => `${n.toFixed(2)} s`;
-async function sampleMatch(recover: boolean) {
-	const stage = (n: number, text: string) => {
-		const foot = $("footer");
-		foot.textContent = text;
-		const bar = document.createElement("progress");
-		bar.max = concert ? 4 : 3;
-		bar.value = n;
-		bar.setAttribute("aria-label", text);
-		foot.append(bar);
-	};
-	stage(0, "Loading the two clips…");
-	const [file, other] = await Promise.all(
-		["house", "stage"].map(async (n) => (await fetch(sampleFile(n))).blob()),
-	);
-	stage(1, "Reading the original soundtrack…");
-	const query = await processSound<Float32Array>(
-		sampleQuery((await read(file)).pcm),
-	);
-	stage(2, "Matching the two recordings by sound…");
-	const hit = await processSound<Hit>((await read(other)).pcm, query);
-	if (hit.decision !== "candidate") throw Error("Sample could not align.");
-	const original = { file, start: sampleStart, length: sampleLength },
-		alternate = {
-			file: other,
-			start: hit.offsetUs / 1e6,
-			length: sampleLength,
-		};
-	const sources = [
-		{ ...original, name: "Original", shift: 0 },
-		{ ...alternate, name: "Stage", shift: 0 },
-	];
-	let edit: { from: number; to: number }[] | undefined;
-	if (concert) {
-		stage(3, "Verifying timing and choosing the clearest view…");
-		const { shots, step } = await analyze(
-			sources,
-			new AbortController().signal,
-		);
-		edit = shots
-			.filter((x) => x.camera === 1)
-			.map((x) => ({ from: x.from * step, to: x.to * step }));
-		if (!edit.length) throw Error("No second view was selected.");
-	}
-	const compare = () =>
-		player(
-			original,
-			alternate,
-			true,
-			undefined,
-			0,
-			undefined,
-			recover ? sampleFocus - sampleStart : 0,
-			2,
-			undefined,
-			edit,
-		);
-	if (recover) launchStudio(sources, compare, true);
-	else compare();
-}
-function problem(title: string, help: string, control: string) {
-	note();
-	const foot = $("footer");
-	foot.innerHTML =
-		"<strong></strong><p></p><div class=row><button class=primary></button><button>Dismiss</button></div>";
-	$("footer strong").textContent = title;
-	$("footer p").textContent = help;
-	const [retry, dismiss] = foot.querySelectorAll("button");
-	retry.textContent = control === "#host" ? "Choose another" : "Try again";
-	retry.onclick = () => {
-		note();
-		$(control).click();
-	};
-	dismiss.onclick = () => {
-		note();
-		$(control === "#host" ? "#start" : control).focus();
-	};
-	retry.focus();
-}
 function home() {
-	show(story);
-	releaseStory = mountStory(main, note);
-	const busy = (value: boolean) => {
-		for (const id of [
-			"host",
-			"demo",
-			"recoverSample",
-			"tech",
-			"inspect",
-			"start",
-			"begin",
-			"sync",
-			"switchViews",
-			"device",
-		]) {
-			const control = field(id);
-			control.disabled = value;
-			control.setAttribute("aria-busy", String(value));
-		}
-	};
-	click("#recoverSample", async () => {
-		busy(true);
+	show(landing);
+	const host = field("host");
+	wireDrop(host);
+	picker("host", "Choose your recording", async ([file]) => {
+		const ac = new AbortController();
+		show(progressPanel("Reading your recording"));
+		const animation = animateRead(main);
+		click("#cancel", () => {
+			ac.abort();
+			home();
+		});
 		try {
-			await sampleMatch(true);
-		} catch {
-			problem(
-				"We couldn’t build this preview.",
-				"Retry the sample or choose your own recordings in Studio.",
-				"#recoverSample",
+			const data = await read(file, ac.signal, 300, animation.update);
+			if (ac.signal.aborted) return;
+			animation.finish(data.pcm);
+			await new Promise((resolve) =>
+				setTimeout(
+					resolve,
+					matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 550,
+				),
 			);
-		} finally {
-			if (document.querySelector("#host")) busy(false);
-		}
-	});
-	picker("host", "Find my moment", async ([file]) => {
-		busy(true);
-		try {
-			note("Reading sound locally…");
-			const data = await read(file);
-			edit(file, data);
+			if (!ac.signal.aborted) edit(file, data);
 		} catch (e) {
-			problem(
-				"We couldn’t read that recording.",
-				(e instanceof Error ? e.message + " " : "") +
-					"Choose a local file with clear sound, between 3 seconds and 5 minutes long.",
-				"#host",
+			if (ac.signal.aborted) return;
+			home();
+			note(
+				e instanceof Error
+					? e.message
+					: "Couldn’t read this video. Try another recording.",
 			);
+			field("host").focus();
 		} finally {
-			if (document.querySelector("#host")) busy(false);
-		}
-	});
-	click("#device", async () => {
-		const btn = field("device");
-		btn.disabled = true;
-		note("Checking sample playback and export locally…");
-		const start = performance.now();
-		try {
-			const video = await (await fetch(sampleFile("house"))).blob();
-			if (!btn.isConnected) return;
-			const clip = await cut(video, 1, 4.5);
-			const decoded = await read(clip);
-			const input = open(clip);
-			try {
-				const track = await input.getPrimaryVideoTrack();
-				if (
-					!track ||
-					!(await new CanvasSink(track).getCanvas(1)) ||
-					decoded.duration < 3.45 ||
-					decoded.duration > 3.57
-				)
-					throw Error("Preview verification failed.");
-				if (btn.isConnected)
-					note(
-						`H.264 and AAC ready for this sample. Checked 3.5 seconds in ${((performance.now() - start) / 1000).toFixed(1)} s. No upload.`,
-					);
-			} finally {
-				input.dispose();
-			}
-		} catch (e) {
-			if (btn.isConnected)
-				note(
-					`Device check incomplete. ${e instanceof Error ? e.message : "Try another browser."}`,
-				);
-		} finally {
-			btn.disabled = false;
-		}
-	});
-	click("#demo", async () => {
-		busy(true);
-		try {
-			await sampleMatch(false);
-		} catch {
-			problem(
-				"The demo couldn’t load.",
-				"Check your connection and retry, or try a browser that supports H.264 and AAC.",
-				"#demo",
-			);
-		} finally {
-			if (document.querySelector("#host")) busy(false);
+			animation.dispose();
 		}
 	});
 }
@@ -285,11 +129,11 @@ function edit(
 	file: Blob,
 	{ duration, pcm }: { duration: number; pcm: Float32Array },
 ) {
-	show(`<section><video playsinline controls></video><div class=zoomStrip><div class=filmstrip><div class=frames><canvas aria-hidden=true width=720 height=128></canvas></div>
+	show(`<section class=trimView><video playsinline controls></video><div class=zoomStrip><div class=filmstrip><div class=frames><canvas aria-hidden=true width=720 height=128></canvas></div>
 <input aria-label="In" type=range id=left min=0 step=.01>
 <input aria-label="Out" type=range id=right min=3 step=.01></div></div>
 <div class=deck><label for=left>In <output id=a></output></label><strong id=length></strong><label for=right>Out <output id=b></output></label></div><div class="row trimTools"><button id=repeat aria-pressed=false>Loop selection</button><button id=zoom>Zoom · 1×</button></div></section>
-<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Drag the handles around 3–15 seconds of distinctive sound. Your recording stays here.</p><button id=invite class=primary>What will be shared?</button><button id=local>Check on this device</button></aside>`);
+<aside><em>01　/　Original</em><h1>Mark the moment</h1><p>Drag the handles around 3–15 seconds of distinctive sound. Your recording stays here.</p><button id=invite class=primary>Create a guest link</button><button id=local>Check on this device</button></aside>`);
 	const video = $<HTMLVideoElement>("video");
 	video.src = url(file);
 	const l = $<HTMLInputElement>("#left"),
@@ -404,36 +248,50 @@ function edit(
 		})().catch(() => note("Filmstrip unavailable. Use the waveform."));
 	}
 	click("#invite", async () => {
-		const start = +l.value,
-			length = +r.value - start;
-		const q = await processSound<Float32Array>(
-			pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
-		);
-		createRoom({ file, start, length }, q);
+		video.pause();
+		field("invite").disabled = field("local").disabled = true;
+		note("Extracting the sound fingerprint…");
+		try {
+			const start = +l.value,
+				length = +r.value - start;
+			const q = await processSound<Float32Array>(
+				pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
+			);
+			if (video.isConnected) createRoom({ file, start, length }, q);
+		} finally {
+			if (video.isConnected)
+				field("invite").disabled = field("local").disabled = false;
+		}
 	});
 	click("#local", async () => {
-		const start = +l.value,
-			length = +r.value - start;
-		const query = await processSound<Float32Array>(
-			pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
-		);
-		scan(query, length, (_clip, _shift, _next, matches) => {
-			const view = (index: number, t = matches[index].shift) => {
-				const chosen = matches[index];
-				player(
-					{ file, start, length },
-					chosen,
-					false,
-					matches,
-					index,
-					(i, at) => view(i, at),
-					t,
-					index + 2,
-					matches,
-				);
-			};
-			view(0);
-		});
+		video.pause();
+		field("invite").disabled = field("local").disabled = true;
+		try {
+			const start = +l.value,
+				length = +r.value - start;
+			const query = await processSound<Float32Array>(
+				pcm.slice(Math.round(start * 8000), Math.round(+r.value * 8000)),
+			);
+			scan(query, length, (_clip, _shift, _next, matches) => {
+				const view = (index: number, t = matches[index].shift) => {
+					const chosen = matches[index];
+					player(
+						{ file, start, length },
+						chosen,
+						matches,
+						index,
+						(i, at) => view(i, at),
+						t,
+						index + 2,
+						matches,
+					);
+				};
+				view(0);
+			});
+		} finally {
+			if (video.isConnected)
+				field("invite").disabled = field("local").disabled = false;
+		}
 	});
 }
 function scan(
@@ -447,7 +305,7 @@ function scan(
 	) => void,
 ) {
 	show(
-		`<aside><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list aria-live=polite></div></aside>`,
+		`<aside class="search"><em>Local search　/　${time(length)}</em><h1>Find another view</h1><p>Your videos stay here until you approve a clip.</p><label class="pick primary">Check my videos<input id=guest type=file multiple accept="video/*"></label><p>Up to 10 videos, 5 min each, 15 min total. Cloud items may download first.</p><div id=progress></div><div id=list aria-live=polite></div></aside>`,
 	);
 	picker("guest", "Check my videos", async (files) => {
 		if (files.length > 10) throw Error("Choose at most 10 files.");
@@ -459,7 +317,7 @@ function scan(
 			cancel = false;
 		const hits: { file: File; hit: Hit; duration: number }[] = [];
 		$("#progress").innerHTML =
-			"<progress id=batch aria-label='Videos checked'></progress><p id=scanCount></p><div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
+			"<div class=miniPulse aria-hidden=true></div><progress id=batch aria-label='Videos checked'></progress><p id=scanCount></p><div class=row><button id=pause>Pause</button><button id=cancel>Cancel</button></div>";
 		click("#pause", () => {
 			paused = !paused;
 			$("#pause").textContent = paused ? "Resume" : "Pause";
@@ -491,7 +349,14 @@ function scan(
 				total += duration;
 				if (total > 900) throw Error("Batch exceeds 15 minutes.");
 				const hit = await processSound<Hit>(pcm, query, controller.signal);
-				if (hit.decision === "candidate") hits.push({ file, hit, duration });
+				if (
+					hit.decision === "candidate" &&
+					Math.min(
+						duration - Math.max(0, hit.offsetUs / 1e6),
+						length + Math.min(0, hit.offsetUs / 1e6),
+					) >= 3
+				)
+					hits.push({ file, hit, duration });
 				else
 					throw Error(
 						hit.decision === "ambiguous"
@@ -539,42 +404,39 @@ function scan(
 function player(
 	a: Clip,
 	b: Clip,
-	sample = false,
+
 	spans: Span[] = [{ shift: 0, length: b.length }],
 	index = 0,
 	select?: (i: number, t: number) => void,
-	initial = sample ? 4 : spans[index].shift,
+	initial = spans[index].shift,
 	camera = index + 2,
 	local?: (Clip & Span)[],
-	edit?: { from: number; to: number }[],
 ) {
 	const span = spans[index];
 	const relative = (t: number) =>
 		b.start + Math.max(0, Math.min(b.length, t - span.shift));
-	const label = sample ? "Stage" : `Angle ${camera}`;
+	const label = `Angle ${camera}`;
 	show(
 		`<section class="review" tabindex="-1">
-<div class=deck><em>${sample ? sampleName : "Synchronized views"}</em><button id=dim aria-pressed=false>Dim lights</button></div>
+<div class=deck><em>Synchronized views</em><button id=dim aria-pressed=false>Dim lights</button></div>
 <figure><video playsinline></video><video playsinline muted></video><strong id=scene role=status>Original</strong></figure>
 <input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}">
 <div class="row console"><button id=play aria-keyshortcuts="Space">Play</button><output aria-live=off></output><button id=sound>Audio · Original</button></div>
 <div class="row angles"><button id=one aria-keyshortcuts="1"><canvas aria-hidden=true width=144 height=82></canvas>Original</button><button id=two aria-keyshortcuts="2"><canvas aria-hidden=true width=144 height=82></canvas>${label}</button></div>
 <div class=take></div></section>
-<aside class=reviewInfo><em>${sample ? (concert ? "Six seconds" : "Eight seconds") : "Local review"}　/　Matched audio</em><h1>${sample ? (concert ? "One song. <br>Two phones." : "One dance. <br>Two views.") : "Same beat. <br>Another view."}</h1><p id=angleHelp>${sample ? (concert ? "The first fan loses the singer. AFTERFRAME switches to another fan’s view while the first phone’s audio keeps playing." : "Watch the picture change while the music keeps playing. Switch views or drag across the film to compare.") : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>
-${sample && concert ? "<button id=missed>See the missed frame</button>" : ""}
-${sample ? "<button id=again>Replay the recovery</button>" : ""}
-<a id=restart href="/">${sample ? "Find my own moment" : "Start over"}</a>
-<p class=keys>Space to play or pause · 1 and 2 to switch views</p>${sample ? credit : ""}</aside>`,
+<aside class=reviewInfo><em>Matched audio</em><h1>Same moment.<br><i>Another view.</i></h1><p id=angleHelp>Drag across the picture or choose a camera. Check the event and the view yourself.</p>
+<a id=restart href="/">Start over</a>
+<p class=keys>Space to play or pause · 1 and 2 to switch views</p></aside>`,
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
-	if (sample || local) {
+	if (local) {
 		const action = document.createElement("button");
 		action.className = "primary";
 		action.id = "recover";
 		action.textContent = "Recover this moment";
 		const before = $(".take");
-		if (!sample) {
+		{
 			const consent = document.createElement("label");
 			consent.innerHTML =
 				'<input type=checkbox id="ownEdit"> I can edit all selected recordings and their sound.';
@@ -586,20 +448,17 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 		}
 		before.append(action);
 		click("#recover", () => {
-			if (!sample && !field("ownEdit").checked) return;
+			if (!field("ownEdit").checked) return;
 			const at = Number(range.value);
 			const sources = [
 				{ ...a, shift: 0, name: "Original" },
 				...(local ?? [{ ...b, shift: 0 }]).map((s, i) => ({
 					...s,
-					name: sample ? "Stage" : `Angle ${i + 2}`,
+					name: `Angle ${i + 2}`,
 				})),
 			];
-			launchStudio(
-				sources,
-				() =>
-					player(a, b, sample, spans, index, select, at, camera, local, edit),
-				sample,
+			launchStudio(sources, () =>
+				player(a, b, spans, index, select, at, camera, local),
 			);
 		});
 	}
@@ -622,10 +481,10 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 					} else seek(span.shift);
 				}
 			: undefined,
-		sample,
+		false,
 		camera - index,
 	);
-	let guided = sample && initial === 0;
+
 	let active = false;
 	const scene = $("#scene");
 	const cards = document.querySelectorAll<HTMLCanvasElement>(".angles canvas");
@@ -708,26 +567,6 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	function renderTime(t: number) {
 		cursor(t);
 		preview(t);
-		if (guided && !w.error) {
-			const clear = edit ? edit.some((x) => t >= x.from && t < x.to) : t >= 3.4;
-			if (edit && !clear && $("#one").getAttribute("aria-pressed") !== "true")
-				reveal(0);
-			if (
-				clear &&
-				!field("two").disabled &&
-				$("#two").getAttribute("aria-pressed") !== "true"
-			)
-				reveal(100);
-			const line =
-				clear && $("#two").getAttribute("aria-pressed") === "true"
-					? "Recovered · Original audio"
-					: edit
-						? "Original · Live"
-						: t >= 2.45
-							? "View blocked · Audio continues"
-							: "Original · Garba";
-			if (scene.textContent !== line) scene.textContent = line;
-		}
 		range.value = String(t);
 		range.setAttribute("aria-valuetext", time(t));
 		$("output").textContent = time(t);
@@ -757,8 +596,7 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 			return;
 		}
 		note();
-		if (!guided)
-			scene.textContent = n === 0 ? "Original" : n === 100 ? label : "Compare";
+		scene.textContent = n === 0 ? "Original" : n === 100 ? label : "Compare";
 		$("figure").style.setProperty("--wipe", `${n}%`);
 		$("figure").classList.toggle("comparing", n > 0 && n < 100);
 		w.style.clipPath = `inset(0 ${100 - n}% 0 0)`;
@@ -776,7 +614,7 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	w.onerror = () => {
 		if (!w.isConnected) return;
 		active = false;
-		guided = false;
+
 		pause();
 		w.muted = true;
 		v.muted = false;
@@ -790,16 +628,13 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	};
 
 	click("#one", () => {
-		guided = false;
 		reveal(0);
 	});
 	click("#two", () => {
-		guided = false;
 		reveal(100);
 	});
 	const f = $("figure");
 	f.onpointerdown = (e) => {
-		guided = false;
 		f.setPointerCapture(e.pointerId);
 	};
 	f.onpointermove = (e) => {
@@ -817,7 +652,7 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	};
 	range.oninput = () => {
 		if (v.paused) $("#play").textContent = "Play";
-		guided = false;
+
 		seek(+range.value);
 		reveal(
 			$("#two").getAttribute("aria-pressed") === "true" && active ? 100 : 0,
@@ -830,7 +665,7 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	}
 	click("#play", async () => {
 		if (!v.paused) return pause();
-		if ($("#play").textContent === "Replay") return replay();
+
 		const originalOnly = !active || Boolean(w.error);
 		note();
 		try {
@@ -845,64 +680,19 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 		}
 	});
 	click("#sound", () => {
-		guided = false;
 		scene.textContent =
 			$("#two").getAttribute("aria-pressed") === "true" ? label : "Original";
 		v.muted = !v.muted;
 		w.muted = !v.muted;
 		$("#sound").textContent = v.muted ? `Audio · ${label}` : "Audio · Original";
 	});
-	function replay() {
-		pause();
-		guided = !w.error;
-		if (sample && concert)
-			$("#angleHelp").textContent =
-				"Watch the second phone take over. Listen for the continuous sound from the first phone.";
-		v.muted = false;
-		w.muted = true;
-		$("#sound").textContent = "Audio · Original";
-		reveal(0);
-		seek(0);
-		if (w.error) $("#play").click();
-		else ready();
-	}
-	if (sample) click("#again", replay);
-	if (sample && concert)
-		click("#missed", () => {
-			pause();
-			guided = false;
-			reveal(0);
-			seek(sampleFocus - sampleStart);
-			scene.textContent = "Original · Singer out of frame";
-			$("#angleHelp").textContent =
-				"Choose Stage to see the very same instant from the second phone. Switch back to Original to compare.";
-			if (!w.error) $("#two").focus();
-		});
 	function finish() {
 		pause();
-		if (guided) {
-			guided = false;
-			scene.textContent =
-				$("#two").getAttribute("aria-pressed") === "true"
-					? "Moment recovered"
-					: "Original";
-			$("#play").textContent = "Replay";
-			return;
-		}
 		seek(0);
 	}
-	function ready() {
-		if (!v.isConnected || !guided || w.error) return;
-		if (v.readyState >= 2 && w.readyState >= 2 && !w.seeking && !v.seeking) {
-			$("#play").click();
-			return;
-		}
-		if (!v.error) requestAnimationFrame(ready);
-	}
-	if (guided) ready();
 	function tick() {
 		if (!v.isConnected) return;
-		if (v.ended && $("#play").textContent !== "Replay") finish();
+		if (v.ended && !v.seeking) finish();
 		if (!v.paused && !v.seeking) {
 			const t = Math.max(0, v.currentTime - a.start);
 			availability(t);
@@ -955,6 +745,7 @@ async function digest(blob: Blob) {
 		),
 	);
 }
+const relay = import.meta.env.VITE_AF_RELAY === "1";
 const cloud = import.meta.env.VITE_AF_CLOUD === "1";
 function transferURL(value: string) {
 	const u = new URL(value);
@@ -996,12 +787,13 @@ async function api<T = unknown>(
 		}
 		return {} as T;
 	}
-	const res = await fetch(`/v1/${path}`, {
+	const res = await fetch(relay ? "/api/bridge" : `/v1/${path}`, {
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
 			authorization: `Bearer ${key}`,
 			"x-afterframe": "1",
+			...(relay ? { "x-af-route": path } : {}),
 		},
 		body:
 			body instanceof Blob ? await body.arrayBuffer() : JSON.stringify(body),
@@ -1024,6 +816,7 @@ async function api<T = unknown>(
 	return binary ? (res.blob() as Promise<T>) : res.json();
 }
 type Room = {
+	auto?: boolean;
 	owner: string;
 	invite: string;
 	id: string;
@@ -1053,60 +846,89 @@ type Query = {
 const date = (ms: number) => new Date(ms).toLocaleString();
 const field = (id: string) => $<HTMLInputElement>(`#${id}`);
 function createRoom(clip: Clip, q: Float32Array) {
-	show(`<aside><em>Private request · ${cloud ? "AWS development test" : "Local lab"}</em><h1>What will be shared?</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
-<label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=24></label>
-<label><input id=allow type=checkbox> Ask to save approved clips</label><label><input id=askEdit type=checkbox> Also ask to edit video and sound into a private MP4</label><button id=create class=primary>Create private link</button><a href="/">Cancel</a></aside>`);
+	show(`<aside><em>Private request · ${cloud ? "AWS · Mumbai" : "Local lab"}</em><h1>Invite a guest</h1><p>Your name, event, ${time(clip.length)} duration and a sound fingerprint. It may reveal recognizable audio. Your recording stays here. Anyone with the link can see the request.</p>
+<label>Your display name<input id=name maxlength=60></label><label>Event alias<input id=alias maxlength=60></label><label>Expires in hours<input id=hours type=number min=1 max=24 value=1></label>
+<p>Ask to save and edit a matched excerpt. If a guest agrees, Studio opens with a suggested cut.</p><button id=createFilm class=primary>Create link &amp; request an edit</button>
+<hr><em>Other permissions</em>
+<label><input id=allow type=checkbox> Ask to save approved clips</label><label><input id=askEdit type=checkbox> Also ask to edit video and sound into a private MP4</label><button id=create>Create view-only link</button><a href="/">Cancel</a></aside>`);
+	const custom = () => {
+		$("#create").textContent = field("allow").checked
+			? "Create custom link"
+			: "Create view-only link";
+	};
 	field("askEdit").onchange = () => {
 		if (field("askEdit").checked) field("allow").checked = true;
+		custom();
 	};
 	field("allow").onchange = () => {
 		if (!field("allow").checked) field("askEdit").checked = false;
+		custom();
 	};
 	const owner = secret(),
 		invite = secret();
-	click("#create", async () => {
-		const name = field("name").value.trim(),
-			alias = field("alias").value.trim(),
-			hours = +field("hours").value;
-		if (!name || !alias || !Number.isInteger(hours) || hours < 1 || hours > 24)
-			throw Error("Enter both names and 1–24 hours.");
-		const descriptor = btoa(
-			Array.from(q, (v) =>
-				String.fromCharCode(
-					Math.max(0, Math.min(255, Math.round(24 * v) + 128)),
-				),
-			).join(""),
-		);
-		const fingerprint = await identify(clip.file);
-		const { id, expires } = await api<{ id: string; expires: number }>(
-			"new",
-			owner,
-			{
+	click("#createFilm", () => create(true));
+	click("#create", () => create(false));
+	async function create(auto: boolean) {
+		const buttons = Array.from(main.querySelectorAll("button"));
+		if (buttons.some((b) => b.disabled)) return;
+		buttons.forEach((b) => {
+			b.disabled = true;
+		});
+		try {
+			const name = field("name").value.trim(),
+				alias = field("alias").value.trim(),
+				hours = +field("hours").value;
+			if (
+				!name ||
+				!alias ||
+				!Number.isInteger(hours) ||
+				hours < 1 ||
+				hours > 24
+			)
+				throw Error("Enter both names and 1–24 hours.");
+			const descriptor = btoa(
+				Array.from(q, (v) =>
+					String.fromCharCode(
+						Math.max(0, Math.min(255, Math.round(24 * v) + 128)),
+					),
+				).join(""),
+			);
+			const fingerprint = await identify(clip.file);
+			const { id, expires } = await api<{ id: string; expires: number }>(
+				"new",
+				owner,
+				{
+					owner,
+					invite,
+					alias,
+					name,
+					version: 1,
+					length: micro(clip.length),
+					hours,
+					descriptor,
+					save: auto || field("allow").checked,
+					edit: auto || field("askEdit").checked,
+				},
+			);
+			const room = {
+				id,
+				expires,
 				owner,
 				invite,
-				alias,
-				name,
-				version: 1,
-				length: micro(clip.length),
-				hours,
-				descriptor,
-				save: field("allow").checked,
-				edit: field("askEdit").checked,
-			},
-		);
-		const room = {
-			id,
-			expires,
-			owner,
-			invite,
-			start: clip.start,
-			length: clip.length,
-			fingerprint,
-			descriptorBytes: descriptor.length,
-		};
-		sessionStorage.setItem("owner", JSON.stringify(room));
-		waiting(room, clip.file);
-	});
+				start: clip.start,
+				length: clip.length,
+				fingerprint,
+				descriptorBytes: descriptor.length,
+				auto,
+			};
+			sessionStorage.setItem("owner", JSON.stringify(room));
+			waiting(room, clip.file);
+		} finally {
+			buttons.forEach((b) => {
+				b.disabled = false;
+			});
+		}
+	}
 }
 function waiting(room: Room, file?: Blob) {
 	const { id, owner, invite, start, expires } = room;
@@ -1121,7 +943,7 @@ function waiting(room: Room, file?: Blob) {
 <div>Sound fingerprint<b id=fingerprintSize></b></div>
 <div>Display name, event and duration<b>Shared</b></div>
 <div>Approved excerpts<b id=approved>Checking…</b></div>
-<div>${cloud ? "API Gateway" : "Local service"} · Last check<b id=latency>Connecting…</b></div></div><div id=results aria-live=polite></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div><a href="/" target="_blank" rel="noopener">Sample in new tab</a></aside>`,
+<div>${cloud ? "API Gateway" : "Local service"} · Last check<b id=latency>Connecting…</b></div></div><div id=results aria-live=polite></div><div class=row><button id=close>Close uploads</button><button id=delete>Delete request</button></div></aside>`,
 	);
 	const link = `${location.origin}/#guest/${id}/${invite}`;
 	field("link").value = link;
@@ -1174,6 +996,7 @@ function waiting(room: Room, file?: Blob) {
 	});
 	const box = $("#results");
 	let editingIds: string[] = [];
+	let notified = false;
 	let previous = "",
 		watch = "";
 	async function poll() {
@@ -1200,6 +1023,16 @@ function waiting(room: Room, file?: Blob) {
 					time(clips.reduce((sum, c) => sum + c.length / 1e6, 0));
 			}
 			if (watch) {
+				if (
+					editingIds.length &&
+					!notified &&
+					clips.some((c) => c.save && c.edit && !editingIds.includes(c.id))
+				) {
+					notified = true;
+					note(
+						"Another editable angle arrived. Save this cut before going back to include it.",
+					);
+				}
 				if (
 					editingIds.length
 						? !editingIds.every((key) =>
@@ -1242,6 +1075,7 @@ function waiting(room: Room, file?: Blob) {
 						box.append(editButton);
 						click("#combine", async () => {
 							editButton.disabled = true;
+							editButton.textContent = "Checking approval and syncing angles…";
 							const permit = async () => {
 								if (Date.now() >= expires) return false;
 								const fresh = await api<{ clips: Result[] }>(
@@ -1300,13 +1134,18 @@ function waiting(room: Room, file?: Blob) {
 										editingIds = [];
 										waiting(room, original);
 									},
-									false,
 									permit,
 								);
 							} finally {
 								editButton.disabled = false;
+								editButton.textContent = "Open approved angles in Studio";
 							}
 						});
+						if (room.auto) {
+							room.auto = false;
+							sessionStorage.setItem("owner", JSON.stringify(room));
+							editButton.click();
+						}
 					}
 					if (!file) {
 						box.innerHTML =
@@ -1337,7 +1176,6 @@ function waiting(room: Room, file?: Blob) {
 								player(
 									{ file: original, start, length: room.length },
 									{ file: blob, start: 0, length },
-									false,
 									[{ length, shift: c.shift / 1e6 }],
 									0,
 									undefined,
@@ -1394,8 +1232,10 @@ function receive(id: string, key: string, q: Query) {
 	);
 	scan(data, q.length / 1e6, (clip, shift, next) => {
 		show(
-			`<section><video playsinline loop controls></video></section><aside><em>Possible audio match</em><h1>Is this the view?</h1><p>Check the event, picture and sound. A replay can match too.</p><label>Length <output></output><input type=range id=len min=3 step=.01 max="${clip.length}" value="${clip.length}"></label><button class=primary id=encode>Preview exact clip</button><button id=again>Try another video</button><button id=keep>Keep private</button></aside>`,
+			`<section><video playsinline loop controls></video></section><aside><em>Possible audio match</em><h1>Is this the view?</h1><p id=matchDetail></p><label>Length <output></output><input type=range id=len min=3 step=.01 max="${clip.length}" value="${clip.length}"></label><button class=primary id=encode>Preview exact clip</button><button id=again>Try another video</button><button id=keep>Keep private</button></aside>`,
 		);
+		$("#matchDetail").textContent =
+			`${clip.file instanceof File ? clip.file.name : "Recording"} · ${time(clip.start)} to ${time(clip.start + clip.length)}. Check the picture and sound before sharing.`;
 		const v = $<HTMLVideoElement>("video");
 		v.src = url(clip.file);
 		v.currentTime = clip.start;
@@ -1426,12 +1266,17 @@ function receive(id: string, key: string, q: Query) {
 			const length = +len.value;
 			if (length > clip.length + 0.000001 || clip.length < 3)
 				throw Error("Too little coverage. Choose another video.");
+			field("encode").disabled = true;
+			$("#encode").textContent = "Preparing preview…";
 			note("Encoding only the selected interval…");
 			v.pause();
 			try {
 				const blob = await cut(clip.file, clip.start, clip.start + length);
 				if (v.isConnected) consent(id, key, q, blob, shift, length);
 			} catch (e) {
+				if (!v.isConnected) return;
+				field("encode").disabled = false;
+				$("#encode").textContent = "Retry preview";
 				note(
 					`${e} Trim manually at ${time(clip.start)} to ${time(clip.start + length)}. Nothing uploaded.`,
 				);
@@ -1563,13 +1408,7 @@ function receiptPage(
 	});
 }
 async function boot() {
-	if (location.hash === "#recover") {
-		show(
-			"<aside><h1>Matching the sample</h1><p>Finding the other camera by sound…</p></aside>",
-		);
-		await sampleMatch(true);
-		return;
-	}
+	if (relay) sessionStorage.removeItem("af-unlocking");
 	const [, id, key] = location.hash.split("/");
 	if (location.hash.startsWith("#guest/")) {
 		history.replaceState(null, "", "/");
@@ -1584,6 +1423,10 @@ async function boot() {
 		const r = JSON.parse(receipt);
 		receiptPage(r.id, r.receipt);
 	} else if (room) waiting(JSON.parse(room));
+	else if (relay && document.documentElement.dataset.access === "guest")
+		show(
+			'<aside><h1>Open your invitation</h1><p>Use the original link to check another recording.</p><a href="/?host=1">Host sign-in</a></aside>',
+		);
 	else home();
 }
 boot().catch((e) => {
@@ -1593,6 +1436,5 @@ boot().catch((e) => {
 	note(e);
 });
 window.addEventListener("hashchange", () => {
-	if (location.hash.startsWith("#guest/") || location.hash === "#recover")
-		location.reload();
+	if (location.hash.startsWith("#guest/")) location.reload();
 });

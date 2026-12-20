@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
+import { pair } from "./pair.mjs";
 
 for (const engine of [chromium, webkit]) {
 	const b = await engine.launch(
@@ -20,10 +21,7 @@ for (const engine of [chromium, webkit]) {
 				).json(),
 		);
 		assert.equal(manifest.display, "standalone");
-		await p.click("#device");
-		await p
-			.getByText(/ready for this sample|Device check incomplete/)
-			.waitFor();
+		await pair(p);
 		console.log(engine.name(), await p.locator("footer").textContent());
 		await p.screenshot({
 			path: `test-results/device-${engine.name()}.png`,
@@ -35,11 +33,7 @@ for (const engine of [chromium, webkit]) {
 			),
 			true,
 		);
-		if (engine === chromium)
-			assert.match(
-				await p.locator("footer").textContent(),
-				/ready for this sample/,
-			);
+		assert.equal(await p.locator("#two").isEnabled(), true);
 	} finally {
 		await b.close();
 	}
