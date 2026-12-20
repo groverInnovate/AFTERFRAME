@@ -1,3 +1,4 @@
+import { concert, sampleLength, sampleQuery, sampleStart } from "./sample";
 import { correlationAt, describeSound, find } from "./signal";
 
 function plot(
@@ -71,18 +72,20 @@ export function analyze(
 			if (!dialog.open || !scene.isConnected) return;
 			const a = describeSound(house),
 				b = describeSound(stage);
-			const query = describeSound(house.slice(8000, 72000));
+			const query = describeSound(sampleQuery(house));
 			const hit = find(query, b);
 			const shiftBar = el<HTMLInputElement>("#shift");
 			const adjust = el(".adjust");
+			shiftBar.min = concert ? "-0.4" : "0";
 			shiftBar.max = String(
 				Math.min(
 					2.25,
-					(Math.floor((b.length - query.length) / 56) - 100) / 100,
+					(Math.floor((b.length - query.length) / 56) - sampleStart * 100) /
+						100,
 				),
 			);
 			if (hit.decision !== "candidate") throw Error();
-			const delta = hit.offsetUs / 1e6 - 1;
+			const delta = hit.offsetUs / 1e6 - sampleStart;
 			const ctx = scene.getContext("2d");
 			if (!ctx) throw Error();
 			const context = ctx;
@@ -96,8 +99,8 @@ export function analyze(
 			);
 			const copy = [
 				"Both cameras heard the same performance. Each waveform shows how loud the recording was over time.",
-				"Every 10 ms we measure 56 frequency bands. We look for the pattern from seconds 1–9 in the other recording.",
-				`The sound at 1.00 s appears at ${(hit.offsetUs / 1e6).toFixed(2)} s on the stage camera. Move that track left by ${delta.toFixed(2)} s to line up the shots.`,
+				`Every 10 ms we measure 56 frequency bands. We look for the same ${sampleLength}-second pattern in the other recording.`,
+				`The sound at ${sampleStart.toFixed(2)} s appears at ${(hit.offsetUs / 1e6).toFixed(2)} s on the stage camera. Move that track ${delta < 0 ? "right" : "left"} by ${Math.abs(delta).toFixed(2)} s to line up the shots.`,
 			];
 			let active = -1;
 			function paint(ms: number, manual?: number) {
@@ -110,11 +113,15 @@ export function analyze(
 				shiftBar.value = String(shift);
 				const score =
 					phase === 2
-						? correlationAt(query, b, 100 + Math.round(shift * 100)).toFixed(3)
+						? correlationAt(
+								query,
+								b,
+								sampleStart * 100 + Math.round(shift * 100),
+							).toFixed(3)
 						: "";
 				shiftBar.setAttribute(
 					"aria-valuetext",
-					`${shift.toFixed(2)} seconds left, correlation ${score}`,
+					`${Math.abs(shift).toFixed(2)} seconds ${shift < 0 ? "right" : "left"}, correlation ${score}`,
 				);
 				if (phase !== active) {
 					active = phase;
@@ -131,11 +138,11 @@ export function analyze(
 				plots.forEach(({ wave, map }, i) => {
 					const y = 48 + i * 216;
 					const left = i ? delta - shift : 0;
-					const start = width * (left + 1);
+					const start = width * (left + sampleStart);
 					context.fillStyle = i ? "#68ded313" : "#ff895413";
-					context.fillRect(start, y, width * 8, 152);
+					context.fillRect(start, y, width * sampleLength, 152);
 					context.fillStyle = i ? "#68ded3" : "#ff8954";
-					for (const x of [start, start + 8 * width])
+					for (const x of [start, start + sampleLength * width])
 						context.fillRect(x, y, 3, 152);
 					context.drawImage(wave, -i * width * shift, y);
 					if (phase === 1) {
@@ -159,10 +166,10 @@ export function analyze(
 				}
 				readings.textContent =
 					phase === 2
-						? `Shift  −${shift.toFixed(2)} s     /     Correlation  ${score}`
+						? `Shift  ${shift < 0 ? "+" : "−"}${Math.abs(shift).toFixed(2)} s     /     Correlation  ${score}`
 						: phase === 1
 							? "56 bands    /    10 ms step"
-							: "8 kHz mono    /    8 s query";
+							: `8 kHz mono    /    ${sampleLength} s query`;
 			}
 			shiftBar.oninput = () => {
 				cancelAnimationFrame(frame);

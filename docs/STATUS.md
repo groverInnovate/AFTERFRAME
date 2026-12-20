@@ -93,3 +93,9 @@ Run Vite locally and open /tests/concert.html in desktop Chrome. This developmen
 - The #hands pair uses Example II, GdUXNEJW9uQ (12.mp4) and 6Wb6fIFZfAY (10.mp4). Raised hands partially obscure the stage. A 6 s trial failed Studio verification. A 4.5 s window starting at 1.80 s matched 1.83 s and passed three timing checks. The automatic plan stayed with camera one. An explicit camera lock selects camera two for the opening shot. Inspect 0.32 s.
 
 The page calls the existing decoder, matcher, alignment checks, shot planner and renderer in-browser. It plays the original sound once and holds the cut in memory. Chrome playback, end state and 390 px mobile layout inspected for both clips.
+
+## Integrated private concert demo
+
+The Mumbai loopback frontend can use the Harry Styles pair above for Try the demo, camera comparison, Technical view and Studio. Start the already configured preview with `node infra/loopback.mjs --concert` after building the web assets into build/loopback/web. Only this opt-in localhost server reads the two fixed source paths in build/angles. It supports byte ranges and requires same-origin browser requests. Neither recording goes in public/, dist/, Git or the deployment asset list. The default build continues using the licensed festival example.
+
+The front page keeps the fictional family story and separately labels the six-second concert demonstration. The interactive player runs search and Studio analysis locally, then uses the planned second camera interval. See the missed frame pauses at 2.36 s for manual comparison. The technical slider shows the measured 10 ms rightward adjustment for these pretrimmed excerpts. Verified via `node tests/private-concert.mjs` in Chrome at 1440 and 390 px including replay, alignment, switching, five Studio checks at desktop width and no external requests. The standard demo regression and 15 unit tests also passed. A private preview does not grant rights to redistribute the footage.

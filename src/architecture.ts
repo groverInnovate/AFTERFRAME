@@ -1,3 +1,4 @@
+import { sampleLength } from "./sample";
 import "./journey.css";
 
 const pulse = "M10 32h5l3-7 4 14 4-24 5 34 5-28 4 17 4-11 4 5h6";
@@ -5,7 +6,7 @@ const flow = [
 	[
 		"Your video",
 		"Phone",
-		"Choose a video and mark the eight seconds you missed. The original stays on your device.",
+		"Choose a video and mark the moment you missed. The original stays on your device.",
 		"M19 4h26q4 0 4 4v48q0 4-4 4H19q-4 0-4-4V8q0-4 4-4M27 9h10M27 55h10M26 22v19l15-10Z",
 	],
 	[
@@ -46,7 +47,7 @@ export function architecture(dialog: HTMLDialogElement, lab: () => void) {
 <div class=caption aria-live=polite aria-atomic=true><output></output><div><div class=route></div><p></p></div></div>
 <div class=labActions><button id=advance>Pause</button><button id=signal class=primary>Compare waveforms</button></div>`;
 	const routes = [
-		["Your phone", "Video", "8 s selection"],
+		["Your phone", "Video", `${sampleLength} s selection`],
 		["Soundtrack", "FFT", "56 bands"],
 		["API Gateway", "Lambda", "DynamoDB"],
 		["Guest audio", "Compare", "Time offset"],

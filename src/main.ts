@@ -1,8 +1,17 @@
-import { credit } from "./sample";
+import {
+	concert,
+	credit,
+	sampleFile,
+	sampleFocus,
+	sampleLength,
+	sampleName,
+	sampleQuery,
+	sampleStart,
+} from "./sample";
 import { mountStory, story } from "./story";
 import "./style.css";
 import "./story.css";
-import type { Source } from "./compose";
+import { analyze, type Source } from "./compose";
 import { covers, type Span, timeline } from "./coverage";
 import DSP from "./dsp?worker&inline";
 import { CanvasSink, cut, open, read } from "./media";
@@ -95,37 +104,58 @@ async function sampleMatch(recover: boolean) {
 		const foot = $("footer");
 		foot.textContent = text;
 		const bar = document.createElement("progress");
-		bar.max = 3;
+		bar.max = concert ? 4 : 3;
 		bar.value = n;
 		bar.setAttribute("aria-label", text);
 		foot.append(bar);
 	};
-	stage(0, "Loading the festival clips…");
+	stage(0, "Loading the two clips…");
 	const [file, other] = await Promise.all(
-		["house", "stage"].map(async (n) =>
-			(await fetch(`/garba-${n}.mp4`)).blob(),
-		),
+		["house", "stage"].map(async (n) => (await fetch(sampleFile(n))).blob()),
 	);
 	stage(1, "Reading the original soundtrack…");
 	const query = await processSound<Float32Array>(
-		(await read(file)).pcm.slice(8000, 72000),
+		sampleQuery((await read(file)).pcm),
 	);
-	stage(2, "Matching eight seconds by sound…");
+	stage(2, "Matching the two recordings by sound…");
 	const hit = await processSound<Hit>((await read(other)).pcm, query);
 	if (hit.decision !== "candidate") throw Error("Sample could not align.");
-	const original = { file, start: 1, length: 8 },
-		alternate = { file: other, start: hit.offsetUs / 1e6, length: 8 };
-	const compare = () =>
-		player(original, alternate, true, undefined, 0, undefined, recover ? 4 : 0);
-	if (recover)
-		launchStudio(
-			[
-				{ ...original, name: "Original", shift: 0 },
-				{ ...alternate, name: "Stage", shift: 0 },
-			],
-			compare,
-			true,
+	const original = { file, start: sampleStart, length: sampleLength },
+		alternate = {
+			file: other,
+			start: hit.offsetUs / 1e6,
+			length: sampleLength,
+		};
+	const sources = [
+		{ ...original, name: "Original", shift: 0 },
+		{ ...alternate, name: "Stage", shift: 0 },
+	];
+	let edit: { from: number; to: number }[] | undefined;
+	if (concert) {
+		stage(3, "Verifying timing and choosing the clearest view…");
+		const { shots, step } = await analyze(
+			sources,
+			new AbortController().signal,
 		);
+		edit = shots
+			.filter((x) => x.camera === 1)
+			.map((x) => ({ from: x.from * step, to: x.to * step }));
+		if (!edit.length) throw Error("No second view was selected.");
+	}
+	const compare = () =>
+		player(
+			original,
+			alternate,
+			true,
+			undefined,
+			0,
+			undefined,
+			recover ? sampleFocus - sampleStart : 0,
+			2,
+			undefined,
+			edit,
+		);
+	if (recover) launchStudio(sources, compare, true);
 	else compare();
 }
 function problem(title: string, help: string, control: string) {
@@ -188,7 +218,7 @@ function home() {
 		note("Checking sample playback and export locally…");
 		const start = performance.now();
 		try {
-			const video = await (await fetch("/garba-house.mp4")).blob();
+			const video = await (await fetch(sampleFile("house"))).blob();
 			if (!btn.isConnected) return;
 			const clip = await cut(video, 1, 4.5);
 			const decoded = await read(clip);
@@ -451,6 +481,7 @@ function player(
 	initial = sample ? 4 : spans[index].shift,
 	camera = index + 2,
 	local?: (Clip & Span)[],
+	edit?: { from: number; to: number }[],
 ) {
 	const span = spans[index];
 	const relative = (t: number) =>
@@ -458,13 +489,14 @@ function player(
 	const label = sample ? "Stage" : `Angle ${camera}`;
 	show(
 		`<section class="review" tabindex="-1">
-<div class=deck><em>${sample ? "Garba · Mehsana" : "Synchronized views"}</em><button id=dim aria-pressed=false>Dim lights</button></div>
+<div class=deck><em>${sample ? sampleName : "Synchronized views"}</em><button id=dim aria-pressed=false>Dim lights</button></div>
 <figure><video playsinline></video><video playsinline muted></video><strong id=scene role=status>Original</strong></figure>
 <input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}">
 <div class="row console"><button id=play aria-keyshortcuts="Space">Play</button><output aria-live=off></output><button id=sound>Audio · Original</button></div>
 <div class="row angles"><button id=one aria-keyshortcuts="1"><canvas aria-hidden=true width=144 height=82></canvas>Original</button><button id=two aria-keyshortcuts="2"><canvas aria-hidden=true width=144 height=82></canvas>${label}</button></div>
 <div class=take></div></section>
-<aside class=reviewInfo><em>${sample ? "Eight seconds" : "Local review"}　/　Matched audio</em><h1>${sample ? "One dance. <br>Two views." : "Same beat. <br>Another view."}</h1><p id=angleHelp>${sample ? "Watch the picture change while the music keeps playing. Switch views or drag across the film to compare." : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>
+<aside class=reviewInfo><em>${sample ? (concert ? "Six seconds" : "Eight seconds") : "Local review"}　/　Matched audio</em><h1>${sample ? (concert ? "One song. <br>Two phones." : "One dance. <br>Two views.") : "Same beat. <br>Another view."}</h1><p id=angleHelp>${sample ? (concert ? "The first fan loses the singer. AFTERFRAME switches to another fan’s view while the first phone’s audio keeps playing." : "Watch the picture change while the music keeps playing. Switch views or drag across the film to compare.") : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>
+${sample && concert ? "<button id=missed>See the missed frame</button>" : ""}
 ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 <a id=restart href="/">${sample ? "Find my own moment" : "Start over"}</a>
 <p class=keys>Space to play or pause · 1 and 2 to switch views</p>${sample ? credit : ""}</aside>`,
@@ -500,7 +532,8 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 			];
 			launchStudio(
 				sources,
-				() => player(a, b, sample, spans, index, select, at, camera, local),
+				() =>
+					player(a, b, sample, spans, index, select, at, camera, local, edit),
 				sample,
 			);
 		});
@@ -611,7 +644,9 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 		cursor(t);
 		preview(t);
 		if (guided && !w.error) {
-			const clear = t >= 3.4;
+			const clear = edit ? edit.some((x) => t >= x.from && t < x.to) : t >= 3.4;
+			if (edit && !clear && $("#one").getAttribute("aria-pressed") !== "true")
+				reveal(0);
 			if (
 				clear &&
 				!field("two").disabled &&
@@ -621,9 +656,11 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 			const line =
 				clear && $("#two").getAttribute("aria-pressed") === "true"
 					? "Recovered · Original audio"
-					: t >= 2.45
-						? "View blocked · Audio continues"
-						: "Original · Garba";
+					: edit
+						? "Original · Live"
+						: t >= 2.45
+							? "View blocked · Audio continues"
+							: "Original · Garba";
 			if (scene.textContent !== line) scene.textContent = line;
 		}
 		range.value = String(t);
@@ -753,6 +790,9 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 	function replay() {
 		pause();
 		guided = !w.error;
+		if (sample && concert)
+			$("#angleHelp").textContent =
+				"Watch the second phone take over. Listen for the continuous sound from the first phone.";
 		v.muted = false;
 		w.muted = true;
 		$("#sound").textContent = "Audio · Original";
@@ -762,6 +802,17 @@ ${sample ? "<button id=again>Replay the recovery</button>" : ""}
 		else ready();
 	}
 	if (sample) click("#again", replay);
+	if (sample && concert)
+		click("#missed", () => {
+			pause();
+			guided = false;
+			reveal(0);
+			seek(sampleFocus - sampleStart);
+			scene.textContent = "Original · Singer out of frame";
+			$("#angleHelp").textContent =
+				"Choose Stage to see the very same instant from the second phone. Switch back to Original to compare.";
+			if (!w.error) $("#two").focus();
+		});
 	function finish() {
 		pause();
 		if (guided) {
