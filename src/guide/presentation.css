@@ -1,0 +1,129 @@
+.under,
+#listen,
+#example {
+	background: transparent;
+	border: 0;
+	font: inherit;
+	color: var(--tint);
+	font-size: 0.9rem;
+	cursor: pointer;
+	min-height: 42px;
+	padding: 5px 9px;
+}
+#example {
+	border-bottom: 1px solid var(--line);
+	color: var(--text);
+}
+#listen {
+	color: var(--b);
+}
+#why:empty {
+	display: none;
+}
+#align {
+	border-radius: 100px;
+	min-height: 48px;
+}
+#align.primary {
+	background: var(--a);
+	color: var(--ink);
+}
+[data-chapter="match"] .lab {
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	gap: clamp(26px, 4vw, 70px);
+}
+[data-chapter="match"] .console,
+[data-chapter="match"] .notes {
+	background: transparent;
+	padding-inline: 0;
+}
+[data-chapter="match"] .notes {
+	border: none;
+	padding-inline: clamp(10px, 2vw, 35px);
+}
+[data-chapter="match"] article {
+	row-gap: clamp(18px, 4vh, 60px);
+}
+[data-chapter="match"] .plot canvas {
+	height: clamp(70px, 11vh, 120px);
+}
+[data-chapter="match"] .plot {
+	gap: 12px;
+}
+[data-chapter="match"] .console > .split {
+	justify-content: start;
+}
+[data-chapter="match"] #listen {
+	margin-left: auto;
+}
+[data-chapter="match"] #verdict {
+	margin-top: 12px;
+}
+[data-chapter="match"] .plot::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: repeating-linear-gradient(
+		90deg,
+		#fff2 0 1px,
+		transparent 1px 12.5%
+	);
+	mask-image: linear-gradient(transparent, #0008 20%, #0008 80%, transparent);
+}
+@media (max-width: 940px) {
+	[data-chapter="match"] .lab {
+		gap: 5px;
+		max-width: 680px;
+	}
+	[data-chapter="match"] .console {
+		padding-block: 0;
+	}
+	[data-chapter="match"] .notes {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		gap: 9px 16px;
+		padding: 0;
+	}
+	#score {
+		grid-row: 1;
+		grid-column: 1;
+		font-size: 2rem;
+	}
+	#verdict {
+		grid-row: 1;
+		grid-column: 2;
+		text-align: right;
+		font-size: 1.9rem;
+	}
+	[data-chapter="match"] #verdict {
+		margin: 0;
+	}
+	[data-chapter="match"] .notes small {
+		grid-row: 2;
+		grid-column: 1;
+	}
+	#why {
+		text-align: right;
+		font-size: 0.87rem;
+	}
+	.meter,
+	#align,
+	[data-chapter="match"] .under {
+		grid-column: 1 / -1;
+	}
+	.meter {
+		grid-row: 3;
+	}
+	[data-chapter="match"] .plot canvas {
+		height: clamp(50px, 8vh, 95px);
+	}
+	[data-chapter="match"] .notes small,
+	#example,
+	#listen {
+		font-size: 0.78rem;
+	}
+}

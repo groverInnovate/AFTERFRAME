@@ -47,27 +47,26 @@ export function signalLab(root: HTMLElement, match: boolean) {
 	const get = <T extends HTMLElement = HTMLButtonElement>(s: string) =>
 		root.querySelector(s) as T;
 	let data = experiment("shared");
-	root.innerHTML = `<div class="intro"><h1>${match ? "Slide time <i>into place.</i>" : "From sound to <i>fingerprint.</i>"}</h1>
- <p>${match ? "Two microphones hear the same dance at different times. Slide the guest track or let the actual matcher find the offset." : "Choose 3–15 seconds around the blocked view. Your browser turns sound into a pattern the other phone can search for."}</p></div>
+	root.innerHTML = `<div class="intro"><h1>${match ? "Match <i>the sound.</i>" : "A sound <i>fingerprint.</i>"}</h1></div>
  <div class="lab"><div class="console">
- <div class="split"><small>Generated sound · ${match ? "Live matcher" : "8 seconds"}</small><button id="listen">Hear the phrase</button></div>
- <div class="plot">${track("A / Original", "a", "8 kHz mono")}
- ${match ? track("B / Guest", "b", '<output id="bpos"></output>') : '<div class="split mono"><span>Frequency bands</span><span class="hot">56 × 794</span></div><canvas id="heat" width="794" height="56" aria-label="Frequency intensity over time. Bright lines are stronger bands."></canvas>'}
+ <div class="split"><small>Generated audio</small>${match ? '<select id="example" aria-label="Sound example"><option value="shared">Same dance</option><option value="repeated">Repeated song</option><option value="different">Different event</option></select>' : ""}<button id="listen">Listen</button></div>
+ <div class="plot">${track("Original", "a", match ? "0.00 – 8.00 s" : "8 kHz mono")}
+ ${match ? track("Guest", "b", '<output id="bpos"></output>') : '<div class="split mono"><span>Frequency bands</span><span class="hot">56 × 794</span></div><canvas id="heat" width="794" height="56" aria-label="Frequency intensity over time. Bright lines are stronger bands."></canvas>'}
  <span class="cursor"></span></div>
- <label class="mono" for="shift">${match ? "Guest start" : "Inspect a 64 ms window"} · <output id="seconds"></output></label>
+ <label class="mono" for="shift">${match ? "Offset" : "Inspect a 64 ms window"} · <output id="seconds"></output></label>
  <input id="shift" type="range" min="0" max="${match ? data.max : columns - 1}" step="1" value="${match ? 0 : 195}">
- ${match ? '<div class="options"><button data-case="shared" aria-pressed="true">Same dance</button><button data-case="repeated" aria-pressed="false">Repeated song</button><button data-case="different" aria-pressed="false">Different event</button></div>' : '<canvas width="1008" height="88" id="slice" aria-label="56 frequency bands at the selected instant"></canvas>'}
+ ${match ? "" : '<canvas width="1008" height="88" id="slice" aria-label="56 frequency bands at the selected instant"></canvas>'}
  </div>
  <aside class="notes">${
 		match
-			? `<small>Correlation · −1 to +1</small><output id="score"></output><div class="meter"><div></div></div>
- <h2 id="verdict"></h2><p role="status" id="why"></p><button id="align" class="primary">Find the match</button>`
-			: `<h2>What leaves the phone?</h2><p>We decode to 8,000 samples a second. Every 10 ms, a web worker applies a 512-point Fourier transform to 64 ms of sound and measures 56 frequency bands.</p>
+			? `<small>Correlation</small><output id="score"></output><div class="meter"><div></div></div>
+ <h2 id="verdict" role="status"></h2><p id="why"></p><button id="align" class="primary">Find the match</button><button class="under" data-to="signal">Inspect fingerprint ↗</button>`
+			: `<h2>56 bands, every 10 ms.</h2><p>A browser worker runs a 512-point Fourier transform on each 64 ms window.</p>
  <div class="counts"><div>Original video <strong>0 B sent</strong></div><div>Quantized pattern <strong>${bytes.length.toLocaleString("en-US")} B</strong></div><div>Base64 field <strong>${(4 * Math.ceil(bytes.length / 3)).toLocaleString("en-US")} B</strong></div></div>
- <p>The app sends this pattern and request details only when you invite a guest. Keep the link private. Sound patterns can be recognizable.</p>`
+ <p>Inviting a guest shares the pattern and request details. Keep the link private.</p>`
  }
  </aside></div>
- <div class="actions"><button class="primary" data-to="${match ? "aws" : "match"}">${match ? "Trace the AWS request" : "Compare two phones"} →</button></div>`;
+ ${match ? "" : '<div class="actions"><button class="primary" data-to="match">Back to sound →</button></div>'}`;
 	const slider = get<HTMLInputElement>("#shift"),
 		play = get("#listen");
 	const marker = get(".cursor");
@@ -87,7 +86,7 @@ export function signalLab(root: HTMLElement, match: boolean) {
 			source.stop();
 			source = undefined;
 		}
-		play.textContent = match ? "Hear both tracks" : "Hear the phrase";
+		play.textContent = "Listen";
 		marker.style.left = match
 			? "50%"
 			: (Number(slider.value) / columns) * 100 + "%";
@@ -107,7 +106,7 @@ export function signalLab(root: HTMLElement, match: boolean) {
 			get(".meter div").style.width = Math.max(0, score * 100) + "%";
 			set(
 				"#bpos",
-				(at / 100).toFixed(2) + " s → " + (at / 100 + 8).toFixed(2) + " s",
+				(at / 100).toFixed(2) + " – " + (at / 100 + 8).toFixed(2) + " s",
 			);
 		} else {
 			marker.style.left = (at / columns) * 100 + "%";
@@ -131,25 +130,17 @@ export function signalLab(root: HTMLElement, match: boolean) {
 		const [title, detail] = aligned
 			? [
 					"In sync.",
-					`The guest’s ${(data.frame / 100).toFixed(2)} s mark matches the original start. ${data.check?.anchors} timing checks agree. Studio tests for clock drift again before editing.`,
+					`+${(data.frame / 100).toFixed(2)} s · ${data.check?.anchors} timing checks agree`,
 				]
 			: !ran
-				? [
-						"Find the offset.",
-						"The worker compares frequency patterns in 10 ms steps. It checks three parts of the overlap and looks for rival peaks. For noisy audio it can also compare sudden changes in sound.",
-					]
+				? ["Out of sync.", ""]
 				: hit.decision === "ambiguous"
-					? [
-							"Two strong peaks.",
-							"The same phrase occurs at 1.25 s and 10.00 s. Both fit. AFTERFRAME holds back and asks for more distinctive sound.",
-						]
-					: [
-							"No reliable match.",
-							"This recording doesn’t have enough shared sound. The guest can choose another clip. No gallery video has left their device.",
-						];
+					? ["Two strong peaks.", "Try a more distinctive moment."]
+					: ["No reliable match.", "Try another recording."];
 		set("#verdict", title);
 		set("#why", detail);
-		set("#align", aligned ? "Reset alignment" : "Find the match");
+		get("#align").classList.toggle("primary", !aligned);
+		set("#align", aligned ? "Reset" : "Find the match");
 	}
 	slider.oninput = () => {
 		slide?.kill();
@@ -158,15 +149,13 @@ export function signalLab(root: HTMLElement, match: boolean) {
 		if (match) verdict();
 	};
 	if (match) {
-		for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-case]"))
-			btn.onclick = () => {
-				for (const other of root.querySelectorAll("[data-case]"))
-					other.setAttribute("aria-pressed", String(other === btn));
-				data = experiment(btn.dataset.case as Case);
-				slider.max = String(data.max);
-				slider.value = "0";
-				slider.dispatchEvent(new Event("input"));
-			};
+		const example = get<HTMLSelectElement>("#example");
+		example.onchange = () => {
+			data = experiment(example.value as Case);
+			slider.max = String(data.max);
+			slider.value = "0";
+			slider.dispatchEvent(new Event("input"));
+		};
 		get("#align").onclick = () => {
 			slide?.kill();
 			stop();

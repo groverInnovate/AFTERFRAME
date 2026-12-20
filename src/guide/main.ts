@@ -6,15 +6,26 @@ import { signalLab } from "./signalLab";
 import { systemMap } from "./systemMap";
 import "./guide.css";
 
-const chapters = [
-	["story", "The moment"],
-	["signal", "Fingerprint"],
-	["match", "Match"],
-	["aws", "AWS map"],
-	["consent", "Consent"],
-	["studio", "Studio"],
-	["impact", "Impact"],
-];
+import "./presentation.css";
+
+const chapters = {
+	story: "The moment",
+	match: "Sound",
+	aws: "AWS",
+	studio: "The cut",
+	signal: "Fingerprint",
+	consent: "Consent",
+	impact: "Privacy",
+};
+type Chapter = keyof typeof chapters;
+const tour: Chapter[] = ["story", "match", "aws", "studio"];
+const parent: Partial<Record<Chapter, Chapter>> = {
+	signal: "match",
+	consent: "aws",
+	impact: "studio",
+};
+const chapter = (key: string): Chapter =>
+	Object.hasOwn(chapters, key) ? (key as Chapter) : "story";
 const get = (sel: string) => document.querySelector(sel) as HTMLButtonElement;
 const stage = get("#stage"),
 	rail = get("nav"),
@@ -22,39 +33,47 @@ const stage = get("#stage"),
 	full = get("#full");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let quiet = reduced.matches;
-let index = -1;
+let current: Chapter | undefined;
 let active: gsap.Context | undefined;
 let exit: (() => void) | undefined;
-rail.innerHTML = chapters
+rail.innerHTML = tour
 	.map(
-		([id, label], i) =>
-			`<button data-to="${id}" aria-label="${i + 1}. ${label}"><small>0${i + 1}</small><span>${label}</span></button>`,
+		(id, i) =>
+			`<button data-to="${id}" aria-label="${i + 1}. ${chapters[id]}"><small>0${i + 1}</small><span>${chapters[id]}</span></button>`,
 	)
 	.join("");
-const show = (n: number, force = false) => {
-	if (n < 0 || n >= chapters.length || (!force && n === index)) return;
-	const dir = n < index ? -1 : 1;
+function step(id: Chapter) {
+	return tour.indexOf(parent[id] ?? id);
+}
+function move(direction: number) {
+	if (!current) return;
+	const target = parent[current] ?? tour[step(current) + direction];
+	if (target) show(target);
+}
+const show = (id: Chapter, force = false) => {
+	if (!force && id === current) return;
+	const dir = current && step(id) < step(current) ? -1 : 1;
 	exit?.();
 	active?.revert();
-	index = n;
-	const [id, title] = chapters[n];
+	current = id;
+	const title = chapters[id];
 	document.title = title + " · How AFTERFRAME works";
 	document.body.dataset.chapter = id;
 	for (const [i, button] of Array.from(rail.children).entries()) {
-		if (i === n) button.setAttribute("aria-current", "step");
+		if (i === step(id)) button.setAttribute("aria-current", "step");
 		else button.removeAttribute("aria-current");
 	}
-	get("#prev").disabled = n === 0;
-	get("#next").disabled = n === chapters.length - 1;
+	get("#prev").disabled = id === "story";
+	get("#next").disabled = id === "studio";
 	stage.innerHTML = "<article></article>";
 	const scene = get("article");
 	active = gsap.context(() => {
 		exit = undefined;
-		if (n === 0) {
+		if (id === "story") {
 			scene.innerHTML = `<div class="intro"><h1>Two phones. <i>One moment.</i></h1>
- <p>Someone steps in front of Grandpa’s dance. Your cousin has a clear view. How do you find those exact eight seconds?</p></div>
+ <p>One phone missed Grandpa’s dance. Both caught the sound.</p></div>
  ${opening()}
- <div class="actions"><button class="primary" data-to="signal">Follow the sound <b>→</b></button><button data-to="aws">Explore the architecture</button></div>`;
+ <div class="actions"><button class="primary" data-to="match">Follow the sound <b>→</b></button></div>`;
 			if (!quiet) {
 				gsap.to(".dial", {
 					rotation: 360,
@@ -92,10 +111,11 @@ const show = (n: number, force = false) => {
 					ease: "power2.inOut",
 				});
 			}
-		} else if (n < 3) exit = signalLab(scene, n === 2);
-		else if (n === 3) exit = systemMap(scene);
-		else if (n === 4) exit = consent(scene);
-		else if (n === 5) exit = edit(scene);
+		} else if (id === "match" || id === "signal")
+			exit = signalLab(scene, id === "match");
+		else if (id === "aws") exit = systemMap(scene);
+		else if (id === "consent") exit = consent(scene);
+		else if (id === "studio") exit = edit(scene);
 		else impact(scene);
 		if (!quiet)
 			gsap.from(scene.children, {
@@ -111,20 +131,14 @@ const show = (n: number, force = false) => {
 	window.scrollTo({ top: 0, behavior: "instant" });
 	stage.focus({ preventScroll: true });
 };
-const readHash = () =>
-	show(
-		Math.max(
-			0,
-			chapters.findIndex(([id]) => id === location.hash.slice(1)),
-		),
-	);
+const readHash = () => show(chapter(location.hash.slice(1)));
 document.addEventListener("click", (e) => {
 	const id = (e.target as Element).closest<HTMLElement>("[data-to]")?.dataset
 		.to;
-	if (id) show(chapters.findIndex(([key]) => key === id));
+	if (id) show(chapter(id));
 });
-get("#prev").onclick = () => show(index - 1);
-get("#next").onclick = () => show(index + 1);
+get("#prev").onclick = () => move(-1);
+get("#next").onclick = () => move(1);
 function motion() {
 	document.body.classList.toggle("quiet", quiet);
 	toggle.innerHTML = quiet
@@ -137,7 +151,7 @@ toggle.onclick = () => {
 	quiet = !quiet;
 	motion();
 	get("article").dispatchEvent(new Event("motionchange"));
-	if (index === 0) show(index, true);
+	if (current === "story") show(current, true);
 	else if (quiet)
 		gsap.globalTimeline
 			.getChildren()
@@ -150,7 +164,7 @@ reduced.onchange = () => {
 	quiet = reduced.matches;
 	motion();
 
-	show(index, true);
+	if (current) show(current, true);
 };
 if (!document.fullscreenEnabled) full.hidden = true;
 full.onclick = async () => {
@@ -175,13 +189,13 @@ window.addEventListener("keydown", (e) => {
 		return;
 	if (e.key === "ArrowRight" || e.key === "PageDown") {
 		e.preventDefault();
-		show(index + 1);
+		move(1);
 	}
 	if (e.key === "ArrowLeft" || e.key === "PageUp") {
 		e.preventDefault();
-		show(index - 1);
+		move(-1);
 	}
-	if (/^[1-7]$/.test(e.key)) show(+e.key - 1);
+	if (/^[1-4]$/.test(e.key)) show(tour[+e.key - 1]);
 });
 window.addEventListener("hashchange", readHash);
 motion();
