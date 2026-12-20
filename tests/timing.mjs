@@ -9,7 +9,7 @@ try {
 		reducedMotion: "reduce",
 	});
 	await p.goto(process.env.AF_URL || "http://localhost:4173");
-	await pair(p, "fixtures/garba-");
+	await pair(p);
 	await p.waitForFunction(
 		() =>
 			document.querySelectorAll("video").length === 2 &&

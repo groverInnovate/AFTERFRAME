@@ -18,9 +18,7 @@ Build and test tools include TypeScript, Vite, esbuild, Biome, Playwright, jsQR,
 
 ## Media
 
-- The [opening and closing slides](../pitch/README.md) use fictional scenes created with OpenAI image generation. See [closing prompts](../pitch/art/credits.md). The music comes from the [original browser score](../pitch/score.js).
 - The README illustration comes from [the walkthrough artwork](../src/guide/art.ts). The guide synthesizes its [audio example](../src/guide/experiment.ts) locally. The [paper theatre fixtures](../fixtures/make.py) are procedural.
-- [Garba dance during Navaratri festival in Mehsana Gujarat India](https://commons.wikimedia.org/wiki/File:Garba_dance_during_Navaratri_festival_in_Mehsana_Gujarat_India.ogv) by Nizil Shah, October 2019, via Wikimedia Commons. The two adaptations in `fixtures/garba-*.mp4` are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Both were cropped in time, resized and transcoded to H.264/AAC. The stage excerpt starts at 0.75 s and the house excerpt at 2 s. The house version adds an obstruction from 3–6 s and filters the audio. These are test inputs derived from one recording. Retain this attribution, modification notice and licence with adaptations.
 - [Aziz et al., Crowdsourced Audio Enhancement](https://shiranaziz.github.io/crowdsourced_audio_enhancement/) supplied the public examples for a [local matching experiment](internet-test.md). Those recordings are excluded from the repository and deployment.
 
 Third-party works retain their own terms. This repository does not grant a general redistribution licence for original code.

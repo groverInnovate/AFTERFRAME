@@ -2,7 +2,7 @@
 
 **Find the angle you missed using the sound you recorded.**
 
-[Try AFTERFRAME](https://afterframe-mumbai.vercel.app/) · [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) · [Run locally](docs/setup.md) · [Winter Hacks write-up](docs/submission.md)
+[Try AFTERFRAME](https://afterframe-mumbai.vercel.app/) · [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) · [Run locally](docs/setup.md)
 
 [![One phone loses sight of the dance. The other has a clear view. The sound connects them.](docs/two-phones.svg)](https://afterframe-mumbai.vercel.app/how-it-works.html#match)
 
@@ -63,4 +63,4 @@ Recovery needs another recording with overlapping, distinctive sound. It can’t
 - **A shot request from the edit timeline.** Mark a gap in Premiere or Resolve. Send one link and have approved takes land at the right timecode on separate tracks.
 - **A rehearsal mirror.** Compare the same eight counts from the front and the wings. Slow both views together to see exactly where the formation breaks.
 
-[Setup and tests](docs/setup.md) · [Pitch deck](pitch/README.md) · [Credits and licences](docs/credits.md)
+[Setup and tests](docs/setup.md) · [Credits and licences](docs/credits.md)

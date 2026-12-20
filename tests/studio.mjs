@@ -12,7 +12,7 @@ try {
 	const errors = [];
 	p.on("pageerror", (e) => errors.push(e.message));
 	await p.goto(process.env.AF_URL || "http://localhost:5173");
-	await pair(p, "fixtures/garba-");
+	await pair(p);
 	await p.check("#ownEdit");
 	await p.waitForSelector("#recover");
 	await p.context().setOffline(true);

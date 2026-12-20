@@ -43,14 +43,13 @@ Run the browser checks with the development server on port 5173 and the generate
 | `npm run test:studio` | Camera choices, soundtrack, trimming and MP4 export |
 | `npm run test:group` | Editing permission and withdrawal across browser sessions |
 | `npm run test:guide` | Interactive architecture, audio and six viewport sizes |
-| `npm run bench:match` | Synthetic matching and negative controls. Regenerates `docs/peaks.svg` |
+| `npm run bench:match` | Synthetic matching and negative controls. Regenerates `test-results/peaks.svg` |
 
 For optional browser checks, install WebKit with `npx playwright install webkit`. Run `AF_WEBKIT=1 npm run test:guide`. The [field protocol](validation.md) explains how to test independent recordings. The [internet benchmark](internet-test.md) downloads external media and is separate from the default tests.
 
-## Preview and pitch
+## Preview
 
 - Run `npm run build && npm run demo` and open [localhost:4173](http://localhost:4173/). Vite preview supplies the local API. Serving the static files alone won’t support invitations.
-- Run `npm run pitch` and open `build/AFTERFRAME.html` offline. Press **U** for use cases and **N** for [speaker notes](../pitch/README.md).
 - Local development and the [hosted Mumbai setup](cloud.md) use different storage adapters. The public build is staged with `npm run build:public`. This command does not publish it.
 
 ## Code map

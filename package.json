@@ -9,7 +9,6 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "vite",
-    "pitch": "node pitch/pack.mjs",
     "demo": "vite preview",
     "lint": "biome check src tests",
     "typecheck": "tsc --noEmit",

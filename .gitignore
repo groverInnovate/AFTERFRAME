@@ -9,3 +9,15 @@ test-results
 *.MOV
 *.mp4
 build/
+
+# Local presentation materials and test artifacts
+.DS_Store
+/pitch/
+/output/
+/docs/submission.md
+/docs/walkthrough.md
+/docs/peaks.svg
+/tests/pitch.mjs
+/tests/record.mjs
+/tests/simulator.html
+/src/sangeet.jpg

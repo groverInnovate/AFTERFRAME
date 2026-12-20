@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const b = await chromium.launch({ channel: "chrome" });
@@ -48,8 +48,9 @@ try {
 	});
 	const { peaks, ...data } = result;
 	console.log(data);
+	mkdirSync("test-results", { recursive: true });
 	writeFileSync(
-		"docs/peaks.svg",
+		"test-results/peaks.svg",
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 150"><rect width="100%" height="100%" fill="#101113"/><text x="12" y="20" fill="white">Offset correlation • 10 ms per step</text><polyline fill="none" stroke="#ffb561" points="${peaks.map((v, i) => `${i},${130 - 100 * v}`).join(" ")}"/></svg>`,
 	);
 	assert.equal(result.decision, "candidate");
