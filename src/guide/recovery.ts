@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
-import { plan, quality } from "../director";
-import { repeat } from "./art";
-import { host } from "./experiment";
+import { plan, quality, type Shot } from "../director";
+import { comparison, repeat } from "./art";
+import { host, rate } from "./experiment";
 import "./recovery.css";
 
 const rights = [
@@ -47,13 +47,13 @@ const glyphs = [
 	"M4 7h40v28H4zM15 41h18m-9-6v6M18 15v13l12-6Z",
 ];
 export function consent(root: HTMLElement) {
-	root.innerHTML = `<div class="intro"><h1>A match is <i>only a suggestion.</i></h1><p>Try each guest choice. Watch what changes on the other side of the invitation.</p></div>
+	root.innerHTML = `<div class="intro"><h1>The guest <i>decides.</i></h1></div>
  <div class="lab"><div class="console rights">
  <small>Consent simulator · No uploads</small>
  <div class="options">${rights.map(([name], i) => `<button data-right="${i}">${name}</button>`).join("")}</div>
  <div class="transfers">${glyphs.map((d, i) => `<div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${d}"/></svg>${["Guest phone", "Private S3", "Host"][i]}</div>`).join("")}</div>
  <div class="counts"><div>Full recording<strong>0 B sent</strong></div><div>Host access<strong id="access"></strong></div><div>Recovery Studio<strong id="studio"></strong></div></div></div>
- <aside class="notes" role="status"><h2></h2><p id="permission"></p><p>Signed grants last up to 45 seconds for an upload and 10 seconds for playback. The room lasts 1–24 hours.</p></aside></div>
+ <aside class="notes" role="status"><h2></h2><p id="permission"></p><p>Upload grant ≤ 45 s · Playback grant ≤ 10 s</p></aside></div>
  <div class="actions"><button data-to="studio" class="primary">Build a cut →</button></div>`;
 	const set = (s: string, v: string) => {
 		(root.querySelector(s) as HTMLElement).textContent = v;
@@ -89,10 +89,12 @@ export function consent(root: HTMLElement) {
 	};
 }
 export function edit(root: HTMLElement) {
-	root.innerHTML = `<div class="intro"><h1>Save the dance. <i>Keep the sound.</i></h1><p>Move the obstruction across the original. The same algorithm that powers Studio will rebuild this eight-second cut.</p></div>
- <div class="lab"><div class="console edit">
- <div class="split mono"><span>Illustrative quality scores · Live planner</span><span>8.00 s</span></div>
- <div class="tracks"><span>A</span><div class="ticks"></div><span>B</span><div class="ticks alt"></div><span>Cut</span><div id="film"></div><span>Mic</span>
+	root.innerHTML = `<div class="intro"><h1>Change the angle. <i>Keep the sound.</i></h1></div>
+ <div class="cutDemo"><div class="monitor">${comparison()}
+ <div class="labels mono"><span class="hot">Original</span><span id="cutName" class="cool">Edit · Guest</span></div></div>
+ <div class="edit">
+ <div class="split"><small>Simulated footage</small><button class="primary" id="playCut">Play 8 s</button></div>
+ <div class="tracks"><span class="hot">A</span><div class="ticks"></div><span class="cool">B</span><div class="ticks alt"></div><span>Cut</span><div id="film"></div><span>Mic</span><div id="head" aria-hidden="true"></div>
  <svg viewBox="0 0 640 60" role="img" aria-label="Continuous original audio">${repeat(
 		160,
 		(i) => {
@@ -102,19 +104,91 @@ export function edit(root: HTMLElement) {
 			return `<path stroke="#ffa36a" stroke-width="2.6" d="M${2 + i * 4} ${30 - v * 52}v${104 * v}"/>`;
 		},
  )}</svg></div>
- <label class="mono" for="blocked">Blocked interval · <output id="window"></output></label>
+ <label class="mono" for="blocked">Obstruction · <output id="window"></output></label>
  <input type="range" min="0" max="11" value="6" step="1" id="blocked">
- <div class="options"><button id="cover" aria-pressed="true">Obstruction</button><button id="other" aria-pressed="true">Guest angle</button></div>
+ <div class="options"><button id="cover" aria-pressed="true">Blocked view</button><button id="other" aria-pressed="true">Guest angle</button></div>
  </div>
- <aside class="notes"><h2 id="result"></h2><p id="cuts" role="status"></p>
- <p>Studio rechecks sync and drift, then scores detail, darkness, exposure and motion about twice a second. Dynamic programming favors continuity, with a 1.5-second minimum shot and a cost for switching.</p>
- <p>One microphone runs through the cut. You can override cameras and sound before exporting locally.</p></aside></div>
- <div class="actions"><button data-to="impact" class="primary">What stays private? →</button></div>`;
+ <span id="cuts" role="status"></span></div>
+ <div class="options"><button data-to="impact" class="under">What stays private? ↗</button><button data-to="story" class="under">Replay tour ↺</button></div>`;
 	const $ = (s: string) => root.querySelector(s) as HTMLElement;
 	const range = $("#blocked") as HTMLInputElement;
 	let blocked = true,
 		guest = true,
 		anim: gsap.core.Tween | undefined;
+	let shots: Shot[] = [];
+	let ctx: AudioContext | undefined,
+		source: AudioBufferSourceNode | undefined,
+		raf = 0;
+	const preview = $("#selected"),
+		head = $("#head"),
+		obstacle = $(".obstacle"),
+		play = $("#playCut") as HTMLButtonElement;
+	function paint(time: number) {
+		const tick = Math.min(15, Math.floor(time * 2));
+		const second =
+			shots.find((s) => s.from <= tick && tick < s.to)?.camera === 1;
+		const hidden = blocked && tick >= +range.value && tick < +range.value + 5;
+		obstacle.style.visibility = hidden ? "visible" : "hidden";
+		preview.setAttribute("href", second ? "#angle-b" : "#angle-a");
+		$("#cutName").textContent = second ? "Edit · Guest" : "Edit · Original";
+		$("#cutName").className = second ? "cool" : "hot";
+		head.style.left = time * 12.5 + "%";
+		if (!document.body.classList.contains("quiet")) {
+			for (const dancer of root.querySelectorAll(".dancers")) {
+				const b = dancer.parentElement?.id === "angle-b";
+				dancer.setAttribute(
+					"transform",
+					`translate(${b ? -2 : 11} ${-3 * Math.abs(Math.sin(6 * time))}) rotate(${4 * Math.sin(time * 6)} 78 232)`,
+				);
+			}
+		}
+	}
+	function still() {
+		paint((+range.value + 2.5) / 2);
+	}
+	function stop() {
+		cancelAnimationFrame(raf);
+		if (source) {
+			source.onended = null;
+			source.stop();
+			source = undefined;
+		}
+		play.textContent = "Play 8 s";
+		still();
+	}
+	play.onclick = async () => {
+		if (source) {
+			stop();
+			return;
+		}
+		play.disabled = true;
+		try {
+			ctx ??= new AudioContext();
+			await ctx.resume();
+			if (!root.isConnected) return;
+			const audio = ctx.createBuffer(1, host.length, rate);
+			audio.getChannelData(0).set(host);
+			source = ctx.createBufferSource();
+			source.buffer = audio;
+			source.connect(ctx.destination);
+			source.onended = stop;
+			const start = ctx.currentTime;
+			source.start(start);
+			play.textContent = "Stop";
+			function loop() {
+				if (!ctx || !source) return;
+				paint(Math.min(8, ctx.currentTime - start));
+				raf = requestAnimationFrame(loop);
+			}
+			loop();
+		} catch {
+			stop();
+			play.textContent = "Retry audio";
+		} finally {
+			play.disabled = false;
+		}
+	};
+	root.addEventListener("motionchange", stop);
 	function update() {
 		const from = Number(range.value);
 		const scores = Array.from({ length: 16 }, (_, i) => {
@@ -132,7 +206,8 @@ export function edit(root: HTMLElement) {
 					: -Infinity,
 			];
 		});
-		const shots = plan(scores, 3);
+		shots = plan(scores, 3);
+		if (!source) still();
 		$("#window").textContent = blocked
 			? `${from / 2}–${(from + 5) / 2} s`
 			: "None";
@@ -152,13 +227,11 @@ export function edit(root: HTMLElement) {
 					`<span class="cam${s.camera}" style="flex:${s.to - s.from}">${s.camera ? "B" : "A"}</span>`,
 			)
 			.join("");
-		$("#result").textContent =
-			shots.length === 1 ? "Stay on A." : shots.length + " shots, one track.";
 		$("#cuts").textContent =
 			shots.length === 1
 				? guest
-					? "The original is clear. A cut would add a needless transition."
-					: "The guest angle is unavailable. The original stays in place, even when blocked."
+					? "Original clear."
+					: "Guest unavailable. Staying on the original."
 				: shots
 						.map(
 							(s) =>
@@ -186,6 +259,8 @@ export function edit(root: HTMLElement) {
 	};
 	update();
 	return () => {
+		stop();
+		void ctx?.close();
 		anim?.kill();
 	};
 }

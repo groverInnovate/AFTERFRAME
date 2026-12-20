@@ -13,7 +13,7 @@ Find a second view of the same moment by matching sound across videos. You can s
 
 ## Technical walkthrough
 
-Open [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) for the seven interactive chapters. The [presentation notes](docs/walkthrough.md) include a 90-second route and the distinction between measured signals and simulated examples. The workspace header opens the guide in a separate tab. **Check this device** runs a local H.264 and AAC round trip with generated data.
+Open [How it works](https://afterframe-mumbai.vercel.app/how-it-works.html) for a four-scene tour. The [presentation notes](docs/walkthrough.md) include a 65-second route and the distinction between measured signals and simulated examples. The workspace header opens the guide in a separate tab. **Check this device** runs a local H.264 and AAC round trip with generated data.
 
 ## Local development
 

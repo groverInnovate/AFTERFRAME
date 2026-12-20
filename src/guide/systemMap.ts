@@ -88,32 +88,32 @@ const ops = [
 const phases = [
 	[
 		"Request",
-		"The host sends a sound fingerprint and request details through Vercel and API Gateway. Lambda writes the room to DynamoDB.",
+		"Lambda saves the sound fingerprint in DynamoDB.",
 		[0, 1, 2, 3, 4],
 	],
 	[
 		"Search",
-		"The guest retrieves the pattern through the relay. Matching stays on the phone. The guest can decline without uploading anything.",
+		"The guest’s phone searches selected videos locally.",
 		[5, 1, 2, 3, 4],
 	],
 	[
 		"Upload",
-		"After consent, Lambda issues a single-object upload grant. The video bypasses the relay and travels from the guest to private S3.",
+		"Only the approved clip goes directly to private S3.",
 		[5, 1, 2, 3, 4, 6],
 	],
 	[
 		"Validate",
-		"The coordinator invokes a separate validator. It checks the stored MP4 before the coordinator can mark it ready.",
+		"A second Lambda checks the checksum and MP4 structure.",
 		[3, 7, 6, 4],
 	],
 	[
 		"Playback",
-		"The host requests access. Lambda checks the owner key and current permissions. The browser downloads the approved bytes from S3 and verifies their digest.",
+		"Lambda checks permission before Studio downloads from S3.",
 		[0, 1, 2, 3, 4, 6],
 	],
 	[
 		"Cleanup",
-		"EventBridge triggers the cleaner. It scans DynamoDB and removes expired or withdrawn media from S3. The host can also delete a request directly.",
+		"EventBridge triggers removal of expired and withdrawn clips.",
 		[9, 8, 4, 6],
 	],
 ] as const;
@@ -182,12 +182,12 @@ const links: [number, number, string, string, number[]][] = [
 	],
 ];
 export function systemMap(root: HTMLElement) {
-	root.innerHTML = `<div class="intro"><h1>Where <i>AWS</i> comes in.</h1><p>Follow a request through Mumbai. Select any service to inspect its job.</p></div>
+	root.innerHTML = `<div class="intro"><h1>Inside <i>AWS.</i></h1></div>
  <div class="mapBox">
  <div class="routes options">${phases.map(([label], i) => `<button data-route="${i}">${label}</button>`).join("")}<button class="playTrace">Play flow</button></div>
  <div class="network grid"></div>
  <div class="description" role="status"><h2></h2><p></p></div>
- <div class="options ops">${ops.map(([name], i) => `<button data-op="${i}">${name}</button>`).join("")}<button data-to="consent" class="primary">Test consent →</button></div></div>`;
+ <details><summary>Infrastructure &amp; permissions</summary><div class="options ops">${ops.map(([name], i) => `<button data-op="${i}">${name}</button>`).join("")}<button data-to="consent" class="primary">Test consent →</button></div></details></div>`;
 	const box = root.querySelector(".network") as HTMLElement;
 	const courier = packet(box);
 	const small = matchMedia("(max-width:800px)");
@@ -204,7 +204,7 @@ export function systemMap(root: HTMLElement) {
  <defs>${["#827c70", "#ffab70", "#82e0ca"].map((c, i) => `<marker id="arrow${i}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="${c}"/></marker>`).join("")}</defs>
  <rect x="${narrow ? 4 : 434}" y="${narrow ? 231 : 6}" width="${narrow ? 352 : 638}" height="${narrow ? 466 : 470}" rx="15" fill="#c67e3410" stroke="#af7948" stroke-dasharray="4 5"/>
  ${links.map((link, i) => `<g data-wire="${i}"><path d="${link[narrow ? 3 : 2]}"/><path class="runner" d="${link[narrow ? 3 : 2]}"/></g>`).join("")}</svg>
- <span class="region mono">AWS · ap-south-1</span>
+ <span class="region mono">${narrow ? "Mumbai" : "Mumbai · ap-south-1"}</span>
  <div class="legend mono"><div>Request &amp; state</div><div>Approved MP4</div></div>
  ${nodes
 		.map(
@@ -268,14 +268,14 @@ export function systemMap(root: HTMLElement) {
 				return;
 			}
 			trace(0);
-			b.textContent = "Pause flow";
+			b.textContent = "Stop flow";
 			auto = window.setInterval(() => {
 				if (document.hidden || mode === phases.length - 1) {
 					stop();
 					return;
 				}
 				trace(mode + 1);
-			}, 5500);
+			}, 4000);
 			return;
 		}
 		stop();
@@ -303,7 +303,7 @@ export function systemMap(root: HTMLElement) {
 				g.setAttribute("class", "");
 				g.firstElementChild?.setAttribute("marker-end", "url(#arrow0)");
 			}
-			if (small.matches && node)
+			if (small.matches && (node || op))
 				$(".description").scrollIntoView({
 					block: "nearest",
 					behavior: "instant",
@@ -319,6 +319,7 @@ export function systemMap(root: HTMLElement) {
 			courier.send(mode);
 	});
 	draw();
+	if (!document.body.classList.contains("quiet")) $(".playTrace").click();
 	small.addEventListener("change", draw);
 	return () => {
 		stop();

@@ -127,3 +127,259 @@
 		font-size: 0.78rem;
 	}
 }
+.mapBox summary {
+	font-size: 0.9rem;
+	color: var(--tint);
+	padding: 11px;
+	width: fit-content;
+	margin: auto;
+	cursor: pointer;
+}
+.mapBox summary:hover {
+	color: var(--a);
+}
+.mapBox .ops {
+	margin: 0;
+}
+.mapBox .routes button[data-route] {
+	background: none;
+	border: 0;
+	border-radius: 0;
+	border-bottom: 2px solid var(--line);
+	color: var(--tint);
+}
+.mapBox .routes button[data-route][aria-pressed="true"],
+.mapBox .routes button[data-route]:hover {
+	color: var(--a);
+	border-color: var(--a);
+}
+.mapBox .playTrace {
+	border-radius: 40px;
+	margin-left: 14px;
+}
+.mapBox .description {
+	grid-template-columns: minmax(130px, 18%) 1fr;
+	min-height: 76px;
+}
+.mapBox .description p {
+	font-size: 1.08rem;
+	color: var(--text);
+}
+@media (max-width: 800px) {
+	.mapBox .routes {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+	}
+	.mapBox .playTrace {
+		grid-column: 1 / -1;
+		justify-self: center;
+		margin-left: 0;
+	}
+	.mapBox .description p {
+		font-size: 0.94rem;
+	}
+}
+.cutDemo {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1fr 1.17fr;
+	align-items: center;
+	width: min(100%, 1200px);
+	gap: clamp(28px, 5vw, 88px);
+	text-align: left;
+}
+.comparison {
+	width: 100%;
+	display: block;
+}
+.labels {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 3%;
+	text-align: center;
+	margin-top: 10px;
+}
+.edit {
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+}
+.edit .tracks {
+	position: relative;
+	grid-template-columns: 3ch minmax(0, 1fr);
+}
+.edit .tracks svg {
+	grid-column: 2;
+}
+#head {
+	grid-area: 1 / 2 / 5 / 3;
+	position: absolute;
+	inset-block: 0;
+	z-index: 1;
+	width: 1px;
+	background: var(--text);
+	box-shadow: 0 0 7px var(--ink);
+	pointer-events: none;
+}
+#head:before {
+	position: absolute;
+	content: "";
+	left: -5px;
+	top: -6px;
+	border: 5px solid transparent;
+	border-top: 8px solid var(--text);
+}
+#playCut {
+	min-width: 105px;
+	border-radius: 30px;
+}
+#cuts {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+[data-chapter="studio"] .options .under {
+	border: 0;
+	flex: auto;
+	padding-inline: 10px;
+}
+[data-chapter="studio"] .edit .options button {
+	border-radius: 30px;
+	padding-inline: 16px;
+}
+@media (max-height: 820px), (max-width: 940px) {
+	.edit {
+		gap: 8px;
+	}
+	.edit .tracks {
+		gap: 7px;
+	}
+	.edit .ticks,
+	.edit #film {
+		min-height: 30px;
+	}
+	.edit .tracks svg {
+		max-height: 44px;
+	}
+}
+@media (max-width: 940px) {
+	.cutDemo {
+		grid-template-columns: minmax(0, 1fr);
+		max-width: 530px;
+		gap: 12px;
+	}
+	.monitor {
+		max-width: min(100%, 43vh);
+		margin: auto;
+		width: 100%;
+	}
+	[data-chapter="studio"] article {
+		gap: 12px;
+	}
+	[data-chapter="studio"] #stage {
+		padding-block: 12px;
+	}
+	.edit .options button,
+	[data-chapter="studio"] .options .under {
+		font-size: 0.8rem;
+		min-height: 40px;
+	}
+}
+
+@media (max-width: 800px) {
+	body[data-chapter="aws"] #stage {
+		padding: 8px 0;
+	}
+	body[data-chapter="aws"] article {
+		gap: 8px;
+	}
+	.mapBox .network {
+		max-height: clamp(435px, 51svh, 600px);
+	}
+	.mapBox .service {
+		font-size: clamp(0.74rem, 3.5vw, 0.95rem);
+		gap: 4px;
+		min-height: 0;
+	}
+	.mapBox .service small {
+		margin-top: 2px;
+	}
+	.mapBox .region {
+		font-size: 0.6rem;
+		left: 6%;
+		right: auto;
+		top: 34.4%;
+	}
+	.mapBox .routes {
+		grid-template-columns: repeat(3, 1fr) auto;
+		margin-bottom: 8px;
+		gap: 2px;
+	}
+	.mapBox .routes button {
+		padding-inline: 2px;
+		font-size: 0.8rem;
+		min-width: 0;
+	}
+	.mapBox .routes .playTrace {
+		grid-column: 4;
+		grid-row: 1 / 3;
+		padding-inline: 9px;
+		margin-left: 4px;
+	}
+	.mapBox .description {
+		padding: 10px 14px;
+		min-height: 76px;
+	}
+	.mapBox:has([data-route][aria-pressed="true"]) .description h2 {
+		display: none;
+	}
+	.mapBox .description p {
+		font-size: 0.91rem;
+	}
+	.mapBox summary {
+		padding: 8px;
+	}
+}
+@media (max-width: 480px) {
+	.mapBox .service svg {
+		width: 17px;
+	}
+	.mapBox .region {
+		font-size: 0.56rem;
+	}
+	[data-chapter="studio"] .monitor {
+		max-width: min(75%, 34vh);
+	}
+	[data-chapter="studio"] h1 {
+		font-size: clamp(2.1rem, 9vw, 2.6rem);
+	}
+	[data-chapter="studio"] .edit {
+		gap: 6px;
+	}
+	[data-chapter="studio"] article {
+		gap: 8px;
+	}
+	[data-chapter="studio"] .labels {
+		margin-top: 6px;
+	}
+	[data-chapter="studio"] .cutDemo {
+		gap: 6px;
+	}
+}
+
+@media (max-width: 800px) {
+	.mapBox .description {
+		display: flex;
+		flex-direction: column;
+		align-items: start;
+		justify-content: center;
+		gap: 0;
+	}
+	.mapBox .region {
+		left: 4%;
+		font-size: 0.6rem;
+		top: 34%;
+	}
+}

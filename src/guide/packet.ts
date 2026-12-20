@@ -28,7 +28,9 @@ export function packet(box: HTMLElement) {
 		g.innerHTML =
 			'<circle r="11" opacity=".22"/><circle r="6"/><circle r="2.3" fill="#fff"/>';
 		svg.append(g);
-		timeline = gsap.timeline({ delay: 0.4, onComplete: () => g.remove() });
+		timeline = gsap
+			.timeline({ delay: 0.4, onComplete: () => g.remove() })
+			.timeScale(1.45);
 		for (const leg of sequences[stage]) {
 			const line = box.querySelector(
 				`[data-wire="${leg}"] path`,

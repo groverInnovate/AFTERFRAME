@@ -10,7 +10,7 @@ A WebKit AAC priming packet initially started at −65.3 ms. Dropping whole padd
 
 ## Technical walkthrough
 
-The current [guide](walkthrough.md) is a separate Vite entry and opens in a fresh tab. The original sample-led technical modal remains retired. This version includes an animated SVG wedding scene, 56-band signal inspection, live offset search and rejection examples, an interactive map of the deployed Mumbai architecture, a permission simulator, a live shot planner and an illustrative comparison of video time. Request creation and guest approval stay in the workspace.
+The current [guide](walkthrough.md) is a separate Vite entry and opens in a fresh tab. The 65-second presentation follows the wedding, sound match, AWS transfer and recovered cut. Fingerprint, consent, infrastructure and privacy details are available on demand. This version includes an animated SVG wedding scene, 56-band signal inspection, live offset search and rejection examples, an interactive map of the deployed Mumbai architecture, a permission simulator, a live shot planner and an illustrative comparison of video time. Request creation and guest approval stay in the workspace.
 
 The guide passed Chromium and WebKit checks across six sizes from 320 to 1440 pixels. The matcher test verifies the measured 1.25 s offset and ambiguous and insufficient decisions. The local device check generates, trims and decodes a short MP4 without asking for camera access. A regression check caught a delayed mono font request after going offline. The intake page now uses the font immediately and bundles the device check upfront.
 

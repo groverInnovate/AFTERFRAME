@@ -182,6 +182,7 @@ document.addEventListener("fullscreenchange", () => {
 window.addEventListener("keydown", (e) => {
 	if (
 		e.target instanceof HTMLInputElement ||
+		e.target instanceof HTMLSelectElement ||
 		e.altKey ||
 		e.ctrlKey ||
 		e.metaKey
