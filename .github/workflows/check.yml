@@ -18,7 +18,8 @@ jobs:
       - run: |
           npm run dev &
           curl --retry 15 --retry-connrefused http://localhost:5173
-          node tests/design.mjs
+          node tests/journey.mjs
+          npm run test:guide
           node tests/trim.mjs
           npm run bench:match
           npm run bench:field
