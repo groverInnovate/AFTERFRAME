@@ -40,7 +40,7 @@ npm run bench:match
 See [experiment](docs/validation.md), [design](docs/design.md), [decisions and rights](docs/decisions.md), [status](docs/STATUS.md) and [specification](docs/SPEC.md).
 
 ## Opening pitch
-Run `npm run pitch` for the self-contained HTML presentation in `build/AFTERFRAME.html`. See [Eight seconds at a sangeet](pitch/README.md) for narration and controls.
+Run `npm run pitch` for the self-contained HTML presentation in `build/AFTERFRAME.html`. The 41-second opening stops for the demo. Press **U** after How it works to reach the 47-second [use cases and narration](pitch/README.md).
 
 
 ## Try the built app

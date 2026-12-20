@@ -26,6 +26,10 @@ Press **→**. “Watch the left side. Listen for a break in the music.” Choos
 
 “We switched cameras twice. You heard one continuous recording. And we got Grandpa’s dance back.”
 
+## Hand off to the closing slides
+
+Return to the same offline deck and press **U**. Say “What if the camera worked perfectly?” Press **P** for the [47-second ending](../pitch/README.md#use-cases--47-seconds). Finish with the graduation reaction and the request for eight seconds.
+
 ## If a judge asks
 
 - **Can a repeated song fool it?** In Sound, select **Repeated song** and run the match. Two strong peaks make this example ambiguous. **Inspect fingerprint** shows the frequency bands.

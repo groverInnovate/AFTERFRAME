@@ -1,4 +1,3 @@
-"use strict";
 (() => {
 	const get = (id) => document.getElementById(id);
 	const slides = Array.from(document.querySelectorAll("section"));
@@ -13,17 +12,26 @@
 		timer = 0,
 		idle = 0,
 		started = 0;
-	let elapsed = 0,
-		transition = 0;
-	for (const slide of slides) {
-		const row = document.createElement("li"),
-			time = document.createElement("time");
-		time.textContent = "0:" + pad(elapsed);
-		row.append(time, slide.querySelector(".script").textContent);
-		notes.querySelector("ol").append(row);
-		elapsed += Number(slide.dataset.seconds);
+	let transition = 0;
+	// Each half has its own timer, counter and speaker notes. Never auto-advance past the live demo break.
+	const split = slides.indexOf(get("use-cases"));
+	const first = () => (index < split ? 0 : split);
+	const limit = () => (index < split ? split : slides.length);
+	function script() {
+		get("note-title").textContent = first() ? "Use cases" : "Dadaji’s dance";
+		const list = notes.querySelector("ol");
+		list.replaceChildren();
+		let elapsed = 0;
+		for (const slide of slides.slice(first(), limit())) {
+			const row = document.createElement("li"),
+				time = document.createElement("time");
+			time.textContent = Math.floor(elapsed / 60) + ":" + pad(elapsed % 60);
+			row.append(time, slide.querySelector(".script").textContent);
+			list.append(row);
+			elapsed += Number(slide.dataset.seconds);
+		}
+		get("duration").textContent = elapsed + " seconds";
 	}
-	get("duration").textContent = elapsed + " seconds";
 	// A schematic rhythm. The two illustrations visibly share the same phrase.
 	document.querySelectorAll(".level").forEach((track, i) => {
 		for (let j = 0; j < 172; j++) {
@@ -73,7 +81,7 @@
 	function schedule() {
 		deadline = performance.now() + remaining;
 		timer = setTimeout(() => {
-			if (index === slides.length - 1) {
+			if (index === limit() - 1) {
 				pause();
 				if (score.on) music();
 				return;
@@ -85,10 +93,13 @@
 	function go(to, automatic = false) {
 		if (to < 0 || to >= slides.length) return;
 		pause();
-		const old = slides[index];
+		const old = slides[index],
+			previousStart = first();
 		clearTimeout(transition);
 		index = to;
 		remaining = duration(index);
+		if (first() !== previousStart && score.on) music();
+		if (previousStart !== first() || !notes.querySelector("li")) script();
 		slides.forEach((slide, i) => {
 			slide.classList.toggle(
 				"leaving",
@@ -96,21 +107,30 @@
 			);
 			slide.classList.toggle("active", i === index);
 			slide.setAttribute("aria-hidden", i !== index);
-			notes
-				.querySelectorAll("li")
-				[i].setAttribute("aria-current", i === index ? "step" : "false");
+		});
+		notes.querySelectorAll("li").forEach((row, i) => {
+			row.setAttribute(
+				"aria-current",
+				i + first() === index ? "step" : "false",
+			);
 		});
 		transition = setTimeout(() => old.classList.remove("leaving"), 1050);
-		get("count").textContent = pad(index + 1) + " / " + pad(slides.length);
+		get("count").textContent =
+			pad(index - first() + 1) + " / " + pad(limit() - first());
 		get("status").textContent =
 			"Slide " +
-			(index + 1) +
+			(index - first() + 1) +
 			" of " +
-			slides.length +
+			(limit() - first()) +
 			". " +
 			slides[index].querySelector(".script").textContent;
 		get("prev").disabled = !index;
 		get("next").disabled = index === slides.length - 1;
+		const label =
+			index === split - 1
+				? "Use cases after the demo (U)"
+				: "Next slide (Space or →)";
+		get("next").ariaLabel = get("next").title = label;
 		clearInterval(started);
 		if (index === 2) {
 			const start = performance.now();
@@ -134,7 +154,7 @@
 			wake();
 			return;
 		}
-		if (remaining < 50 || index === slides.length - 1) go(0);
+		if (remaining < 50 || index === limit() - 1) go(first());
 		schedule();
 		hud().add("idle");
 	}
@@ -229,6 +249,7 @@
 			arrowleft: back,
 			pageup: back,
 			home: () => go(0),
+			u: () => go(split),
 			end: () => go(slides.length - 1),
 			s: music,
 			p: autoplay,
@@ -245,6 +266,8 @@
 			action();
 		}
 	});
-	go(0);
+	const openPart = () => go(location.hash === "#use-cases" ? split : 0);
+	window.addEventListener("hashchange", openPart);
+	openPart();
 	wake();
 })();

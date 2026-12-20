@@ -1,4 +1,3 @@
-"use strict";
 // Optional original instrumental bed. The phrase keeps playing through the obstruction.
 const score = (() => {
 	let ctx,
@@ -88,7 +87,11 @@ const score = (() => {
 		}
 	}
 	function scene(i) {
-		gain = [0.076, 0.128, 0.128, 0.085, 0.155, 0.063, 0.042][i];
+		gain =
+			[
+				0.076, 0.128, 0.128, 0.085, 0.155, 0.063, 0.042, 0.11, 0.085, 0.065,
+				0.052, 0.042,
+			][i] ?? 0.05;
 		if (tick) bus.gain.setTargetAtTime(gain, ctx.currentTime, 0.24);
 	}
 	function toggle(i) {
