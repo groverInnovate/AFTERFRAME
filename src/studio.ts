@@ -1,6 +1,7 @@
 import { analyze, render, type Source } from "./compose";
 import { matchesCue } from "./cues";
 import { plan } from "./director";
+import { credit } from "./sample";
 import "./studio.css";
 
 const seconds = (v: number) => v.toFixed(2);
@@ -34,7 +35,7 @@ export function studio(
  <label>Search cues and notes<input id="findCue" type="search" placeholder="Obstruction, motion, loud sound…"></label>
  <div id="cueResults"></div>
  <label>Note at current time<input id="cueText" maxlength="80" placeholder="Audience reaction"></label><button id="remember">Mark this instant</button></details>
- </fieldset></aside>`;
+ </fieldset>${sample ? credit : ""}</aside>`;
 	const get = <T extends HTMLElement = HTMLElement>(s: string) =>
 		root.querySelector<T>(s) as T;
 	const screen = get(".screening"),
@@ -326,9 +327,17 @@ export function studio(
 					(c, i) =>
 						c.has("possible obstruction") && i * step >= lo && i * step < hi,
 				);
+				// Open on the middle of the obstruction, away from the transition.
+				let end = focus + 1;
+				while (
+					focus >= 0 &&
+					end * step < hi &&
+					data.cues[end]?.has("possible obstruction")
+				)
+					end++;
 				switchView(
 					false,
-					focus < 0 ? lo : Math.min(hi - 0.04, (focus + 0.5) * step),
+					focus < 0 ? lo : Math.min(hi - 0.04, ((focus + end) / 2) * step),
 				);
 				rail.replaceChildren();
 				for (const shot of shots) {

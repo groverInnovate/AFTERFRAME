@@ -1,6 +1,6 @@
 import { analyze } from "./analysisView";
 import { read } from "./media";
-import { samplePreview } from "./sample";
+import { credit, samplePreview } from "./sample";
 
 const icon = (d: string) =>
 	`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -11,15 +11,15 @@ export const story = `
 <div class="concert" aria-hidden="true"></div>
 <nav aria-label="Explore"><button id=explain>How it works</button><button id=tech>${wave}Technical view</button></nav>
 <div class="intro">
-<em>Multi-camera video recovery</em>
-<h1>See what<br><i>you missed.</i></h1>
-<p>Your view was blocked. Someone else got the shot. Afterframe uses sound to find the same moment in another recording.</p>
+<em>A winter sangeet</em>
+<h1>Dadaji<br><i>danced.</i></h1>
+<p>The one time he got up to dance, someone stepped in front of your phone. Afterframe uses the sound you caught to find those eight seconds in another guest’s video.</p>
 <div class=actions><label class="pick primary">${icon("M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6")}Find my moment<input id=host type=file accept="video/*,audio/*"></label>
 <button id=demo>${play}Try the demo</button></div>
 <p class=privacy>${icon("M5 10h14v11H5Zm3 0V7a4 4 0 0 1 8 0v3")}Your original stays on this device.</p>
 </div>
 <div class="transport"><button id=listen aria-label="Play sample audio">${play}</button>
-<div class=trackName><strong>Shadow theatre</strong><small>Sample audio</small></div>
+<div class=trackName><strong>Garba · Mehsana</strong><small>Festival recording</small></div>
 <div class="soundline"><canvas height=100 width=1800 aria-hidden="true"></canvas><div class="needle"></div>
 <input type=range id=position aria-label="Sample audio position" min=0 max=10 step=.01 value=0></div>
 <time><strong>00:00</strong> <b>/ 00:10</b></time>
@@ -27,21 +27,21 @@ export const story = `
 </div>
 </div>
 <div class="chapter" id="story">
-<div class="narrative"><em>How it works</em><h2 tabindex="-1">One moment.<br>Two cameras.</h2>
+<div class="narrative"><em>How it works</em><h2 tabindex="-1">Eight seconds.<br>One more look.</h2>
 <div class="beats">
-<button aria-pressed=true><small>01</small><strong>The blocked view</strong><span>Someone steps in front of your camera. You still have the sound. Mark a few seconds around the moment.</span></button>
-<button aria-pressed=false><small>02</small><strong>The sound match</strong><span>A second camera started earlier. We look for the same pattern of sound to line up the two recordings.</span></button>
-<button aria-pressed=false><small>03</small><strong>The missing angle</strong><span>Switch to the clear shot with the original sound. A guest chooses which excerpt to share and whether you can save it.</span></button>
-</div><button id=inspect>${wave}See the sound match ${icon("M3 12h18m-7-7 7 7-7 7")}</button></div>
-<section class=sample aria-label="Shadow theatre sample">
-<figure><video muted playsinline preload=auto src="/house.mp4#t=4.60"></video>
-<video muted playsinline preload=auto src="/stage.mp4#t=5.85"></video>
+<button aria-pressed=true><small>01</small><strong>The blocked view</strong><span>You hear everyone cheer, but the screen goes dark. Mark the moment by sound.</span></button>
+<button aria-pressed=false><small>02</small><strong>The sound match</strong><span>Your cousin started filming early. The same beat in both recordings tells us where to line them up.</span></button>
+<button aria-pressed=false><small>03</small><strong>The missing angle</strong><span>With your cousin’s permission, keep your family’s cheers and switch to the view of Dadaji dancing.</span></button>
+</div><button id=inspect>${wave}Explore the architecture ${icon("M3 12h18m-7-7 7 7-7 7")}</button></div>
+<section class=sample aria-label="Garba · Mehsana sample">
+<figure><video muted playsinline preload=auto src="/garba-house.mp4#t=4.60"></video>
+<video muted playsinline preload=auto src="/garba-stage.mp4#t=5.85"></video>
 <small>Original</small><small>Stage</small>
 <div class=divider aria-hidden=true>${icon("m8 8-4 4 4 4m8-8 4 4-4 4")}</div>
 <input id=split type=range min=0 max=100 value=85 aria-label="Compare camera views">
 <figcaption>Drag to compare</figcaption></figure>
 <div class=row><small>Sample</small><input id=scrub aria-label="Sample time" type=range min=0 max=10 step=.01 value=4.6><output for=scrub>4.60 s</output></div>
-</section>
+${credit}</section>
 </div><div class=endcap><button id="recoverSample">Recover the sample ${icon("M5 19 19 5M6 5h13v13")}</button><button id=device>Test this device with sample footage</button></div>
 <dialog aria-labelledby=labTitle></dialog>`;
 
@@ -86,7 +86,7 @@ export function mountStory(root: HTMLElement, note: (v: string) => void) {
 			frame = requestAnimationFrame(step);
 		};
 	});
-	const audio = new Audio("/house.mp4");
+	const audio = new Audio("/garba-house.mp4");
 	const pos = get<HTMLInputElement>("#position"),
 		line = get<HTMLElement>(".soundline");
 	const canvas = get<HTMLCanvasElement>(".soundline canvas");
@@ -143,7 +143,7 @@ export function mountStory(root: HTMLElement, note: (v: string) => void) {
 			: "Mute sample audio";
 	};
 	const load = async (name: string) => {
-		const response = await fetch(`/${name}.mp4`);
+		const response = await fetch(`/garba-${name}.mp4`);
 		if (!response.ok) throw Error();
 		return (await read(await response.blob())).pcm;
 	};

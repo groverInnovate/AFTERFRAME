@@ -37,3 +37,5 @@ export function samplePreview(section: HTMLElement) {
 		};
 	});
 }
+
+export const credit = `<div class="film-credit">Garba in Mehsana · <a href="https://commons.wikimedia.org/wiki/File:Garba_dance_during_Navaratri_festival_in_Mehsana_Gujarat_India.ogv" target="_blank" rel="noopener noreferrer">Nizil Shah</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a><br>One real recording, trimmed and filtered. The blocked view and time difference are simulated.</div>`;

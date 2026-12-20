@@ -1,3 +1,4 @@
+import { credit } from "./sample";
 import { mountStory, story } from "./story";
 import "./style.css";
 import "./story.css";
@@ -91,7 +92,9 @@ const time = (n: number) => `${n.toFixed(2)} s`;
 async function sampleMatch(recover: boolean) {
 	note("Checking the sample soundtrack…");
 	const [file, other] = await Promise.all(
-		["house", "stage"].map(async (n) => (await fetch(`/${n}.mp4`)).blob()),
+		["house", "stage"].map(async (n) =>
+			(await fetch(`/garba-${n}.mp4`)).blob(),
+		),
 	);
 	const query = await processSound<Float32Array>(
 		(await read(file)).pcm.slice(8000, 72000),
@@ -146,7 +149,7 @@ function home() {
 		note("Checking sample playback and export locally…");
 		const start = performance.now();
 		try {
-			const video = await (await fetch("/house.mp4")).blob();
+			const video = await (await fetch("/garba-house.mp4")).blob();
 			if (!btn.isConnected) return;
 			const clip = await cut(video, 1, 4.5);
 			const decoded = await read(clip);
@@ -402,7 +405,7 @@ function player(
 		b.start + Math.max(0, Math.min(b.length, t - span.shift));
 	const label = sample ? "Stage" : `Angle ${camera}`;
 	show(
-		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output aria-live=off></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>Drag across the picture or choose a camera. Check the event and the view yourself.</p><div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
+		`<section><figure><video playsinline></video><video playsinline muted></video></figure><input class=track aria-label="Moment time" type=range min=0 step=.01 max="${a.length}"><div class=row><output aria-live=off></output><button id=play>Play</button><button id=sound>Sound 1</button></div></section><aside><em>${sample ? "Sample event" : "Local review"}　/　Matched audio</em><h1>Same beat.<br>Another view.</h1><p role=status id=angleHelp>${sample ? "Choose Stage to see what was behind the obstruction. Press Play to hear the original recording." : "Drag across the picture or choose a camera. Check the event and the view yourself."}</p>${sample ? credit : ""}<div class=row><button id=one>Original</button><button id=two>${label}</button></div><a href="/">Start over</a></aside>`,
 	);
 	const [v, w] = document.querySelectorAll("video");
 	const range = $<HTMLInputElement>("input");
@@ -493,8 +496,8 @@ function player(
 		range.setAttribute("aria-valuetext", time(t));
 		$("output").textContent = time(t);
 	}
-	v.src = `${sample ? "/house.mp4" : url(a.file)}#t=${a.start + initial}`;
-	w.src = `${sample ? "/stage.mp4" : url(b.file)}#t=${relative(initial)}`;
+	v.src = `${sample ? "/garba-house.mp4" : url(a.file)}#t=${a.start + initial}`;
+	w.src = `${sample ? "/garba-stage.mp4" : url(b.file)}#t=${relative(initial)}`;
 	v.onloadedmetadata = () => {
 		v.currentTime = a.start + Number(range.value);
 	};

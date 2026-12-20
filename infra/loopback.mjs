@@ -48,7 +48,7 @@ export function lab({ id, token }, forward = fetch) {
 		if (req.method === "GET") {
 			const file = path === "/" ? "/index.html" : path;
 			if (
-				!/^\/(?:index\.html|manifest\.webmanifest|frame-(?:180|192|512)\.png|(?:house|stage)\.mp4|assets\/[\w.-]+\.(?:css|js|jpg|woff2?))$/.test(
+				!/^\/(?:index\.html|manifest\.webmanifest|frame-(?:180|192|512)\.png|garba-(?:house|stage)\.mp4|assets\/[\w.-]+\.(?:css|js|jpg|woff2?))$/.test(
 					file,
 				)
 			)

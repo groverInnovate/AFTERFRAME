@@ -25,11 +25,14 @@ try {
 		await p.waitForFunction(
 			() => document.getElementById("shift").value === "1.25",
 		);
-		assert.match(await p.innerText(".readings"), /0\.98/);
+		assert.match(await p.innerText(".readings"), /Correlation\s+0\.[7-9]/);
 		await p.locator("#shift").press("End");
 		assert.match(await p.innerText(".readings"), /2\.25/);
 		await p.locator("#shift").press("Home");
-		assert.doesNotMatch(await p.innerText(".readings"), /0\.98/);
+		assert.doesNotMatch(
+			await p.innerText(".readings"),
+			/Correlation\s+0\.[7-9]/,
+		);
 		await p.click(".phases button:nth-child(2)");
 		await p.screenshot({ path: `test-results/frequency-${width}.jpg` });
 		await p.click("#replay");
@@ -54,11 +57,11 @@ try {
 		await p.close();
 	}
 	const p = await browser.newPage();
-	await p.route("**/stage.mp4", (r) => r.abort());
+	await p.route("**/garba-stage.mp4", (r) => r.abort());
 	await p.goto(url);
 	await p.click("#tech");
 	await p.getByText("Try again", { exact: true }).waitFor();
-	await p.unroute("**/stage.mp4");
+	await p.unroute("**/garba-stage.mp4");
 	await p.click("#replay");
 	await p.waitForSelector(".phases button:enabled");
 	console.log(

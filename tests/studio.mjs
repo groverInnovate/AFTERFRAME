@@ -26,9 +26,10 @@ try {
 	await (await sample).saveAs("test-results/recovered-sample.mp4");
 	assert.equal(await p.locator(".shot").count(), 3);
 	await p.click("#before");
-	await p.waitForFunction(
-		() => document.querySelector("video").currentTime > 4,
-	);
+	await p.waitForFunction(() => {
+		const t = document.querySelector("video").currentTime;
+		return t >= 3.5 && t < 6;
+	});
 	await p.click("#after");
 	await p.click("#memory summary");
 	await p.fill("#findCue", "When was the camera blocked?");

@@ -47,7 +47,7 @@ main:has(.cinema) {
 	z-index: -1;
 }
 .concert {
-	background: url("./concert.jpg") 60% 38% / cover no-repeat;
+	background: url("./sangeet.jpg") 60% 38% / cover no-repeat;
 	transform-origin: 68% 40%;
 }
 .concert:after {
@@ -749,4 +749,21 @@ body:has(.cinema) footer:not(:empty) {
 	dialog p {
 		min-height: 5.5em;
 	}
+}
+.film-credit {
+	color: #c3bbb7;
+	font-size: 0.78rem;
+	line-height: 1.55;
+	margin: 12px 0;
+}
+.sample .film-credit {
+	padding: 0 18px 6px;
+}
+.film-credit a {
+	color: inherit;
+	text-decoration: underline;
+	font: inherit;
+}
+.chapter figure {
+	aspect-ratio: 16 / 9;
 }
