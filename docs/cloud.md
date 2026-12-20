@@ -14,3 +14,20 @@ Use Node 22, Python fixtures, AWS CLI v2 and scoped afterframe-dev profile. Keep
 The account passed template validation, Lambda concurrency and budget verification. For a new temporary identity, allow IAM policies to propagate before starting the stack. API Gateway needs `apigateway:TagResource` on the project API and stages to propagate CloudFormation tags. The distribution then returned HTTP 403 requiring separate CloudFront account verification. An account support case is open. Wait for AWS confirmation before retrying. Keep the origin private and preserve the access gate.
 
 A failed initial creation can leave a stack in `ROLLBACK_COMPLETE` with no outputs. The standard destroy path expects successful stack outputs. Check stack identity, tags, failed events and remaining resources before removing a failed stack record. For bootstrap cleanup, verify bucket ownership and inventory against the local handler archive before removing the matching artifact and deleting the bootstrap stack. Keep the separate alert budget.
+
+## Private demo while CloudFront verification is pending
+
+This alternative keeps the web build on a trusted Mac and shares the same Mumbai coordinator, validator, cleanup schedule, private media bucket, and DynamoDB implementation. It uses the same stack names as the CloudFront deployment. Deploy only one mode at a time. It does not publish a website. Only browsers on this machine can use invitation links. Other local programs can also reach the loopback server. Use synthetic fixtures and stop the server when finished.
+
+From a clean checkout with generated fixtures, run the following checks before the first deployment.
+
+```sh
+AF_LOOPBACK=1 npm run infra:synth
+npm run build:dev -- --outDir build/loopback/web
+node tests/loopback.mjs
+AF_LOOPBACK=1 node infra/manage.mjs check
+```
+
+With explicit deployment approval and the scoped profile, run `AF_LOOPBACK=1 AF_CONFIRM_DEV=afterframe-dev node infra/manage.mjs deploy`. The deployment writes the origin token outside the repository in a private file under ~/.afterframe. Never share that file. Start or restart with `node infra/loopback.mjs`. In another terminal run `AF_LOOPBACK=1 npm run smoke:dev`. Confirm withdrawal, deletion and an empty media bucket. Operation logs omit room IDs, authorization headers and signed URLs.
+
+To remove a working loopback stack after teardown approval use `AF_LOOPBACK=1 AF_CONFIRM_DESTROY=afterframe-dev npm run destroy:dev`. Check that both stacks are gone. The budget remains independent.

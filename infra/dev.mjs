@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
-const out = "build/dev";
+const local = process.env.AF_LOOPBACK === "1";
+const out = local ? "build/loopback" : "build/dev";
 mkdirSync(out, { recursive: true });
 await build({
 	entryPoints: ["src/aws.ts"],
@@ -51,7 +52,7 @@ const save = (name, obj) =>
 		JSON.stringify({ ...base, ...obj }, null, 2),
 	);
 add("Artifacts", "S3::Bucket", bucket);
-const budgetRequest={
+const budgetRequest = {
 	Budget: {
 		BudgetName: "afterframe-dev-account-guard",
 		BudgetLimit: { Amount: "5", Unit: "USD" },
@@ -68,7 +69,7 @@ const budgetRequest={
 		Subscribers: [],
 	})),
 };
-writeFileSync(out+"/budget.json",JSON.stringify(budgetRequest))
+writeFileSync(out + "/budget.json", JSON.stringify(budgetRequest));
 save("bootstrap", {
 	Resources: r,
 	Outputs: { Bucket: { Value: ref("Artifacts") } },
@@ -330,12 +331,23 @@ assert.ok(
 		Boolean,
 	),
 );
+if (local) {
+	for (const id of ["Web", "WebPolicy", "Gate", "Origin", "Site"]) delete r[id];
+	delete parameters.LabHash;
+	r.Media.Properties.CorsConfiguration.CorsRules[0].AllowedOrigins = [
+		"http://127.0.0.1:4179",
+	];
+}
 save("stack", {
 	Parameters: parameters,
 	Resources: r,
 	Outputs: {
-		Domain: { Value: get("Site", "DomainName") },
-		Web: { Value: ref("Web") },
+		...(local
+			? { Gateway: { Value: ref("Http") } }
+			: {
+					Domain: { Value: get("Site", "DomainName") },
+					Web: { Value: ref("Web") },
+				}),
 		Media: { Value: ref("Media") },
 		Rooms: { Value: ref("Rooms") },
 	},

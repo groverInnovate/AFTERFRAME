@@ -20,7 +20,8 @@ const profile = "afterframe-dev",
 	base = `${name}-bootstrap`;
 const op = process.argv[2];
 const safe = join(homedir(), ".afterframe");
-const dir = "build/dev";
+const local = process.env.AF_LOOPBACK === "1";
+const dir = local ? "build/loopback" : "build/dev";
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 function aws(...args) {
 	try {
@@ -127,9 +128,11 @@ function run() {
 			throw Error("Set AF_CONFIRM_DESTROY=afterframe-dev after approval.");
 		const current = outputs(name),
 			core = outputs(base);
-		destroy(name, [current.Web, current.Media]);
+		if (Boolean(current.Gateway) !== local)
+			throw Error("Wrong deployment mode");
+		destroy(name, [current.Web, current.Media].filter(Boolean));
 		destroy(base, [core.Bucket]);
-		rmSync(keyPath, { force: true });
+		rmSync(local ? join(safe, "loopback.json") : keyPath, { force: true });
 		console.log(
 			"Dev stacks deleted. The separate account budget remains in place.",
 		);
@@ -197,13 +200,24 @@ function run() {
 		`${dir}/handler.zip`,
 	);
 	const code = randomBytes(24).toString("hex");
-	writeFileSync(keyPath, code, { mode: 0o600 });
+	const originToken = randomBytes(32).toString("hex");
+	if (!local) writeFileSync(keyPath, code, { mode: 0o600 });
 	const live = create(name, "stack", {
 		Artifacts: core.Bucket,
 		CodeKey: codeKey,
-		LabHash: digest(code),
-		OriginToken: randomBytes(32).toString("hex"),
+		...(local ? {} : { LabHash: digest(code) }),
+		OriginToken: originToken,
 	});
+	if (local) {
+		if (!/^[a-z0-9]{10}$/.test(live.Gateway)) throw Error("Invalid gateway");
+		writeFileSync(
+			join(safe, "loopback.json"),
+			JSON.stringify({ id: live.Gateway, token: originToken }),
+			{ mode: 0o600 },
+		);
+		console.log("Mumbai API ready for the loopback demo");
+		return;
+	}
 	// Explicit allowlist, no working directory sync.
 	const assets = readdirSync(`${dir}/web/assets`)
 		.filter((s) => /^[\w.-]+\.(css|js|woff2?)$/.test(s))
